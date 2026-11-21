@@ -1,5 +1,7 @@
 # 모바일 앱 실행과 설명
 
+> 2026-11-21: 실제 식단·회원 취향·추천 연결 버전은 `src/app/`에서 실행됩니다. 진입점은 `expo-router/entry`이며, 구글 로그인과 푸시 알림은 Expo Go가 아닌 개발 빌드가 필요합니다. 서버 실행·Google 설정·현재 검증 상태는 루트 README와 `docs/INTEGRATION_STATUS.md`를 먼저 참고하세요. 아래 내용은 초기 화면 개발 기록입니다.
+
 ## 선택한 구성
 
 - 언어: TypeScript

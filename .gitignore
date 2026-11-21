@@ -9,3 +9,6 @@ Thumbs.db
 Desktop.ini
 # 로컬 데이터베이스
 /meal-data/local-data/
+node_modules/
+*.log
+coverage/

@@ -1,0 +1,26 @@
+{
+  "name": "campus-meal-alert-integration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=.env server/index.ts",
+    "test": "tsx --test server/tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:data": "npm --prefix meal-data test",
+    "test:ai": "npm --prefix ai-recommendation test"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "google-auth-library": "^10.0.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
+}
