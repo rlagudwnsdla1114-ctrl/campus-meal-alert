@@ -1,0 +1,10 @@
+**/node_modules
+.git
+.runtime
+**/.env
+**/.env.*
+meal-data/local-data
+web/dist
+mobile
+**/*.log
+**/coverage

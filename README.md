@@ -2,7 +2,17 @@
 
 충남도립대학교 공식 식단을 자동 수집하고 회원 취향에 맞는 메뉴를 추천하는 PBL 프로젝트입니다. **최종 시연 대상은 PC 브라우저입니다.** Chrome/Edge에서 이용하며 모바일 앱이나 Expo 실행은 필요하지 않습니다.
 
-## 바로 실행
+## 실제 서비스 실행·배포
+
+완성본은 공용 HTTPS 서버와 영구 저장소에서 운영합니다. 같은 Google 계정으로 로그인하면 다른 PC에서도 저장한 선호·제외 음식과 메모를 불러옵니다. [배포 안내](docs/DEPLOYMENT.md)의 서버·Google 설정을 완료한 뒤 운영 모드로 실행합니다. 현재 실제 계정 연결과 외부 서비스 검증은 진행 중입니다.
+
+```powershell
+npm ci
+npm --prefix ai-recommendation ci
+npm start
+```
+
+## 개발용 로컬 기능 확인
 
 Node.js 24.12 이상에서 프로젝트 루트의 `START-DEMO.cmd`를 실행합니다. 또는:
 
@@ -47,7 +57,7 @@ PC 알림은 **사이트를 열어 둔 상태**에서 동작합니다. 브라우
 
 `.env.example`을 `.env`로 복사해 값을 설정한 뒤 `npm start`를 실행합니다. 기존 `.env`가 있으면 덮어쓰지 말고 필요한 항목만 수정합니다.
 
-- **Google OAuth 웹 클라이언트 ID**는 Google에 이 웹사이트의 로그인 사용을 등록해서 받는 공개 식별번호입니다. `GOOGLE_CLIENT_IDS`에 넣습니다. 승인된 JavaScript 원본에 `http://localhost:3100`을 등록합니다.
+- **Google OAuth 웹 클라이언트 ID**는 Google에 이 웹사이트의 로그인 사용을 등록해서 받는 공개 식별번호입니다. `GOOGLE_WEB_CLIENT_ID`에 넣습니다. 승인된 JavaScript 원본에 실제 HTTPS 사이트 주소를 등록합니다. 로컬 개발 주소는 `http://localhost`와 `http://localhost:3100`입니다.
 - **Gemini API 키**는 서원 코드가 Gemini에 요청할 때 쓰는 비밀키입니다. 서버 `.env`의 `GEMINI_API_KEY`에만 넣습니다.
 - `GEMINI_MODEL`이 비어 있으면 서원 모듈 기본 모델을 사용합니다. 계정에서 사용 가능한 모델로 지정할 수 있습니다.
 - AI 키 없음·오류·시간 초과 때 기본 비교로 동작하며 화면에서 구분합니다.

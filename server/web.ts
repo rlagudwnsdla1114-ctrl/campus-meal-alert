@@ -28,13 +28,19 @@ export function serveWeb(
 ) {
   const asset = assets[pathname];
   if (!asset || !["GET", "HEAD"].includes(req.method ?? "")) return false;
+  // Google Identity Services requires this policy for HTTP localhost testing.
+  const localOrigin = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(
+    req.headers.host ?? "",
+  );
   try {
     const bytes = readFileSync(new URL(`../web/${asset[0]}`, import.meta.url));
     res.writeHead(200, {
       "Content-Type": asset[1],
       "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Referrer-Policy": localOrigin
+        ? "no-referrer-when-downgrade"
+        : "strict-origin-when-cross-origin",
       "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
       "Content-Security-Policy":
         "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com/gsi/; img-src 'self' data: https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",

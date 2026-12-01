@@ -9,11 +9,13 @@
 1. Google Cloud Console에서 프로젝트를 선택하거나 만듭니다.
 2. Google Auth Platform의 브랜딩/동의 화면 정보를 설정합니다.
 3. 클라이언트에서 웹 애플리케이션 유형의 OAuth 클라이언트를 만듭니다.
-4. 승인된 JavaScript 원본에 `http://localhost`와 `http://localhost:3100`을 추가합니다.
+4. 승인된 JavaScript 원본에 실제 배포한 HTTPS 사이트 주소를 추가합니다. 로컬 개발을 함께 사용할 때는 `http://localhost`와 `http://localhost:3100`도 추가합니다.
 5. 발급된 `…apps.googleusercontent.com` 형태의 클라이언트 ID를 복사합니다.
-6. 루트 `.env.example`을 `.env`로 복사하고 `GOOGLE_CLIENT_IDS=` 뒤에 넣습니다. 기존 `.env`가 있다면 덮어쓰지 마세요.
+6. 루트 `.env.example`을 `.env`로 복사하고 `GOOGLE_WEB_CLIENT_ID=` 뒤에 넣습니다. 이 값으로 웹 버튼과 서버 검증을 함께 설정합니다. 기존 `.env`가 있다면 덮어쓰지 마세요.
 7. 테스트 상태에서 필요한 경우 시연할 계정을 테스트 사용자로 등록합니다.
-8. 서버를 재시작하고 http://localhost:3100 에서 Google 로그인 버튼을 확인합니다.
+8. 서버를 재시작하고 등록한 HTTPS 사이트 주소에서 Google 로그인 버튼을 확인합니다. 로컬 개발에서는 `npm start`로 실행하고 http://localhost:3100 에 접속합니다.
+
+Google 로그인에는 Gemini API 키가 필요하지 않습니다. `GOOGLE_WEB_CLIENT_ID`만 설정해도 본인 Google 계정으로 로그인하고 기본 추천을 사용할 수 있습니다. 여러 클라이언트를 허용할 때는 `GOOGLE_CLIENT_IDS`에 추가 ID를 쉼표로 구분해 넣습니다.
 
 이 구현은 JavaScript 콜백으로 ID 토큰을 받아 서버에서 검증합니다. 웹 클라이언트의 보안 비밀(client secret)은 이 흐름에 필요하지 않습니다. 원본 등록과 사용 계정 조건은 [Google 공식 설정 안내](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)를 따릅니다.
 
@@ -30,7 +32,7 @@
 
 키는 서버 설정에만 보관하며 웹 코드·GitHub·공개 채팅에 넣지 않습니다. 키 발급과 사용 조건은 [Gemini 공식 안내](https://aistudio.google.com/docs/api-key)를 참고하세요. 유료 이용을 원하지 않으면 결제 설정과 한도를 먼저 확인합니다.
 
-## 두 설정을 넣은 뒤 실행
+## Google 설정 후 실행 (AI 설정은 선택)
 
 ```powershell
 npm start

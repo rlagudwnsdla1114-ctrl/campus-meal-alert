@@ -7,19 +7,11 @@ import { deliverNotifications } from "./notifications.ts";
 import { CachedProvider } from "./cached-provider.ts";
 import { readFileSync } from "node:fs";
 import { parseHtml, parsePdf, importCollected } from "./cnsu.ts";
+import { runtimeConfig } from "./runtime-config.ts";
 
-const demoMode = process.argv.includes("--demo");
-const port = Number(process.env.PORT ?? 3100);
-const host = demoMode ? "127.0.0.1" : (process.env.HOST ?? "127.0.0.1");
-const db = openDatabase(demoMode ? ".runtime/demo.db" : process.env.DB_PATH);
-const clientIds = [
-  process.env.GOOGLE_CLIENT_IDS ?? "",
-  process.env.GOOGLE_WEB_CLIENT_ID ?? "",
-]
-  .join(",")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const config = runtimeConfig();
+const { demoMode, port, host, clientIds } = config;
+const db = openDatabase(config.dbPath);
 const provider = process.env.GEMINI_API_KEY
   ? new CachedProvider(
       new GeminiProvider({ model: process.env.GEMINI_MODEL || undefined }),
@@ -55,15 +47,10 @@ const server = createApp({
   verifyGoogle: googleVerifier(clientIds),
   provider,
   cafeteriaId: CAFETERIA_ID,
-  googleClientId: process.env.GOOGLE_WEB_CLIENT_ID || clientIds[0],
+  googleClientId: config.googleClientId,
   demoMode,
-  secureCookies: process.env.SECURE_COOKIES === "true",
-  allowedOrigins: (
-    process.env.ALLOWED_ORIGINS ??
-    `http://localhost:${port},http://127.0.0.1:${port}`
-  )
-    .split(",")
-    .map((origin) => origin.trim()),
+  secureCookies: config.secureCookies,
+  allowedOrigins: config.allowedOrigins,
 });
 let syncing = false;
 async function sync() {
@@ -81,9 +68,7 @@ async function sync() {
   }
 }
 server.listen(port, host, () => {
-  console.log(
-    `학식 PC ${demoMode ? "시연" : "웹"} 서버: http://localhost:${port}`,
-  );
+  console.log(`학식 PC ${demoMode ? "시연" : "웹"} 서버: ${config.publicUrl}`);
   if (!clientIds.length)
     console.log("구글 로그인은 GOOGLE_CLIENT_IDS 설정 후 사용할 수 있습니다.");
   if (process.env.SYNC_ENABLED !== "false") void sync();
