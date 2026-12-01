@@ -23,6 +23,12 @@ import type { SimilarityProvider } from "../ai-recommendation/src/ai/provider.ts
 import { getRecommendations } from "./recommendations.ts";
 import { randomUUID } from "node:crypto";
 import { requestAuthorization, sessionCookie, serveWeb } from "./web.ts";
+import {
+  listFoodGroups,
+  searchFoods,
+  createDish,
+  describeFood,
+} from "./food-catalog.ts";
 
 class HttpError extends Error {
   constructor(
@@ -61,7 +67,7 @@ function send(res: ServerResponse, data: unknown, status = 200) {
 }
 function result(
   res: ServerResponse,
-  value: { ok: boolean; error?: { code: string } },
+  value: { ok: boolean; data?: unknown; error?: { code: string } },
 ) {
   const code = value.error?.code;
   const status = value.ok
@@ -261,19 +267,33 @@ export function createApp(options: {
         send(res, { ok: true, data: null });
         return;
       }
+      if (route === "GET /food-groups") {
+        send(res, { ok: true, data: listFoodGroups() });
+        return;
+      }
+      if (route === "POST /foods") {
+        result(res, createDish(db, (await body(req)).name));
+        return;
+      }
       if (route === "GET /foods") {
         const query = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
-        const escaped = query.replace(/[!%_]/g, "!$&");
-        const foods = db
-          .prepare(
-            "SELECT id,name,category FROM foods WHERE name LIKE ? ESCAPE '!' ORDER BY name LIMIT 50",
-          )
-          .all(`%${escaped}%`);
-        send(res, { ok: true, data: foods });
+        send(res, { ok: true, data: searchFoods(db, query) });
         return;
       }
       if (route === "GET /preferences") {
-        result(res, listPreferences(db, ctx));
+        const preferences = listPreferences(db, ctx);
+        result(
+          res,
+          preferences.ok
+            ? {
+                ok: true,
+                data: preferences.data.map((pref) => ({
+                  ...pref,
+                  food: describeFood(pref.food),
+                })),
+              }
+            : preferences,
+        );
         return;
       }
       if (route === "PUT /preferences") {

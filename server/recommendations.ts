@@ -6,6 +6,11 @@ import type {
 } from "../ai-recommendation/src/types.ts";
 import { parseResponse } from "../ai-recommendation/src/ai/parseResponse.ts";
 import { getRecommendationInput } from "../meal-data/db/recommendation-input.ts";
+import { listPreferences } from "../meal-data/db/preferences.ts";
+import {
+  prepareGroupPreferences,
+  type GroupRecommendation,
+} from "./group-recommendations.ts";
 import {
   prepareComparison,
   finalizeRecommendations,
@@ -21,7 +26,18 @@ export async function getRecommendations(
 ) {
   const input = getRecommendationInput(db, { userId }, { cafeteriaId, date });
   if (!input.ok) return input;
-  const prepared = prepareComparison(input.data);
+  const preferences = listPreferences(db, { userId });
+  if (!preferences.ok) return preferences;
+  const grouped = prepareGroupPreferences(input.data, preferences.data);
+  const prepared = prepareComparison(grouped.input);
+  for (const meal of ["breakfast", "lunch", "dinner"] as MealType[]) {
+    prepared.aiInput.meals[meal] = prepared.aiInput.meals[meal].filter(
+      (menu) =>
+        !grouped.recommendations.some(
+          (item) => item.meal === meal && item.menu === menu,
+        ),
+    );
+  }
   const menus = [...new Set(Object.values(prepared.aiInput.meals).flat())];
   let status: "ok" | "fallback" = "ok";
   const candidates: Recommendation[] = [];
@@ -69,14 +85,30 @@ export async function getRecommendations(
     WHERE m.cafeteria_id=? AND m.date=?`,
     )
     .all(cafeteriaId, date);
-  const recommendations = finalizeRecommendations(input.data, candidates).map(
-    (item) => {
-      const food = rows.find(
-        (row) => row.meal_type === item.meal && row.name === item.menu,
-      );
-      if (!food) throw new Error("Recommendation food mapping failed");
-      return { ...item, foodId: String(food.id) };
-    },
+  const combined: (Recommendation | GroupRecommendation)[] =
+    finalizeRecommendations(grouped.input, candidates);
+  for (const item of grouped.recommendations) {
+    if (
+      !combined.some(
+        (previous) =>
+          previous.meal === item.meal && previous.menu === item.menu,
+      )
+    )
+      combined.push(item);
+  }
+  const order: MealType[] = ["breakfast", "lunch", "dinner"];
+  combined.sort(
+    (a, b) =>
+      order.indexOf(a.meal) - order.indexOf(b.meal) ||
+      b.score - a.score ||
+      a.menu.localeCompare(b.menu, "ko"),
   );
+  const recommendations = combined.map((item) => {
+    const food = rows.find(
+      (row) => row.meal_type === item.meal && row.name === item.menu,
+    );
+    if (!food) throw new Error("Recommendation food mapping failed");
+    return { ...item, foodId: String(food.id) };
+  });
   return { ok: true as const, data: { date, status, recommendations } };
 }

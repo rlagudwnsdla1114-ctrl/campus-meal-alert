@@ -4,6 +4,12 @@ interface Food {
   id: string;
   name: string;
   category: string;
+  kind?: "group" | "dish" | "menu";
+}
+interface FoodGroup extends Food {
+  description: string;
+  examples: string;
+  parentId: string | null;
 }
 interface Preference {
   food: Food;
@@ -165,6 +171,7 @@ const state: {
   filter: MealType | "all";
   meals: MealData | null;
   preferences: Preference[];
+  groups: FoodGroup[];
   recommendations: Recommendation[];
   recStatus: string;
   recError: string;
@@ -186,6 +193,7 @@ const state: {
   filter: "all",
   meals: null,
   preferences: [],
+  groups: [],
   recommendations: [],
   recStatus: "ok",
   recError: "",
@@ -319,10 +327,10 @@ function recommendationPanel() {
     content = recs
       .map(
         (r) =>
-          `<article class="recommendation-card"><div class="rec-label"><span>${labels[r.meal]} · ${r.type === "similar" ? "AI 유사 추천" : "취향 일치"}</span><span aria-hidden="true">✦</span></div><h3>${escape(r.menu)}</h3><p>${escape(r.reason)}</p><div class="rec-actions"><span class="rec-reason">♡ ${escape(r.matchedFood)}</span><button class="button small" data-action="dislike" data-id="${escape(r.foodId)}" data-name="${escape(r.menu)}">싫어요</button></div></article>`,
+          `<article class="recommendation-card"><div class="rec-label"><span>${labels[r.meal]} · ${r.type === "similar" ? "AI 유사 추천" : r.type === "group" ? "분류 일치" : "취향 일치"}</span><span aria-hidden="true">✦</span></div><h3>${escape(r.menu)}</h3><p>${escape(r.reason)}</p><div class="rec-actions"><span class="rec-reason">♡ ${escape(r.matchedFood)}</span><button class="button small" data-action="dislike" data-id="${escape(r.foodId)}" data-name="${escape(r.menu)}">싫어요</button></div></article>`,
       )
       .join("");
-  return `<aside class="recommendation-column"><section class="panel recommendation-panel"><div class="section-title"><h2>나를 위한 추천</h2><span class="rec-count">${recs.length}</span></div><p class="intro">내가 좋아하는 음식과 오늘의 식단을 비교해요.</p>${state.user && (!state.config.aiEnabled || state.recStatus === "fallback") ? `<div class="notice">${state.config.aiEnabled ? "AI 연결이 원활하지 않아 기본 비교 결과를 보여드려요." : "지금은 음식 이름의 완전·부분 일치로 추천해요. AI 유사 추천은 연결 전이에요."}</div>` : ""}${content}</section><section class="panel tips-panel"><strong>취향이 쌓이면, 선택이 쉬워져요</strong><p>좋아하는 음식은 추천의 기준으로,<br />싫어하는 음식은 제외 기준으로 사용해요.</p>${
+  return `<aside class="recommendation-column"><section class="panel recommendation-panel"><div class="section-title"><h2>나를 위한 추천</h2><span class="rec-count">${recs.length}</span></div><p class="intro">내가 좋아하는 음식과 오늘의 식단을 비교해요.</p>${state.user && (!state.config.aiEnabled || state.recStatus === "fallback") ? `<div class="notice">${state.config.aiEnabled ? "AI 연결이 원활하지 않아 기본 비교 결과를 보여드려요." : "지금은 선택한 큰 분류와 음식 이름으로 추천해요. AI 유사 추천은 연결 전이에요."}</div>` : ""}${content}</section><section class="panel tips-panel"><strong>취향이 쌓이면, 선택이 쉬워져요</strong><p>좋아하는 음식은 추천의 기준으로,<br />싫어하는 음식은 제외 기준으로 사용해요.</p>${
     liked.length
       ? `<div class="preference-summary">${liked
           .slice(0, 5)
@@ -360,10 +368,21 @@ function renderMeals() {
 
 function preferenceList(kind: "liked" | "disliked") {
   const entries = state.preferences.filter((p) => p.preference === kind);
-  return `<section class="preference-section"><h3>${kind === "liked" ? "♡ 좋아하는 음식" : "제외할 음식"} <span class="rec-count">${entries.length}</span></h3>${entries.length ? entries.map((p) => `<div class="preference-row"><div><span class="food-name">${escape(p.food.name)}</span><small class="food-category">${kind === "liked" ? "추천의 기준이 되는 음식" : `${escape(reasons[p.reason || ""] || "기타")}${p.note ? ` · ${escape(p.note)}` : ""}`}</small></div><div class="row-actions"><button data-action="${kind === "liked" ? "replace" : "dislike"}" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">수정</button><button data-action="remove" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">삭제</button></div></div>`).join("") : `<p class="section-intro">${kind === "liked" ? "좋아하는 음식을 찾아 등록해 주세요." : "제외할 음식이 아직 없어요."}</p>`}</section>`;
+  return `<section class="preference-section"><h3>${kind === "liked" ? "♡ 좋아하는 음식" : "제외할 음식"} <span class="rec-count">${entries.length}</span></h3>${entries.length ? entries.map((p) => `<div class="preference-row"><div><span class="food-name">${escape(p.food.name)}</span><small class="food-category">${kind === "liked" ? (p.food.kind === "group" ? "큰 분류 · 관련 메뉴를 함께 추천" : "구체적인 음식 · 이름으로 비교") : `${escape(reasons[p.reason || ""] || "기타")}${p.note ? ` · ${escape(p.note)}` : ""}`}</small></div><div class="row-actions"><button data-action="${kind === "liked" ? "replace" : "dislike"}" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">수정</button><button data-action="remove" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">삭제</button></div></div>`).join("") : `<p class="section-intro">${kind === "liked" ? "좋아하는 음식을 찾아 등록해 주세요." : "제외할 음식이 아직 없어요."}</p>`}</section>`;
 }
 function renderPreferences() {
-  return `${heading("내 취향을 담아두세요", "좋아하는 음식은 더 가까이, 피하고 싶은 음식은 추천에서 제외해요.")}${!state.user ? authGate() : `<div class="preferences-layout"><section class="panel padded"><h2>어떤 음식을 좋아하세요?</h2><p class="section-intro">학교 식단에서 수집한 음식 목록을 검색해 등록하세요.</p><label class="search-box"><span aria-hidden="true">⌕</span><input type="search" id="food-search" placeholder="음식 이름을 입력하세요" aria-label="음식 검색" value="${escape(searchQuery)}" autocomplete="off" maxlength="100" /></label><div id="food-results" class="search-results" aria-live="polite"><p class="loading">음식을 불러오는 중…</p></div></section><section class="panel padded">${preferenceList("liked")}${preferenceList("disliked")}<div class="tips-panel panel"><strong>싫어요는 어떻게 반영되나요?</strong><p>음식 이름이 같거나 포함 관계에 있는 메뉴를 추천에서 제외해요. 전체 식단 목록에는 계속 표시됩니다.</p></div></section></div>`}`;
+  return `${heading("크게 골라도, 자세히 골라도 좋아요", "고기·채소 같은 큰 분류와 불고기·해물파전 같은 음식 이름을 함께 등록하세요.")}${
+    !state.user
+      ? authGate()
+      : `<div class="preferences-layout"><div class="preference-picker"><section class="panel padded"><div class="section-title"><h2>큰 분류로 고르기</h2><span class="choice-hint">여러 개 선택 가능</span></div><p class="section-intro">고기는 육류와 조류를 모두 포함해요. 원하는 종류만 따로 골라도 좋아요.</p><div class="food-group-grid">${state.groups
+          .map((group) => {
+            const pref = state.preferences.find((p) => p.food.id === group.id);
+            return `<div class="food-group ${pref?.preference === "liked" ? "selected" : pref?.preference === "disliked" ? "excluded" : ""}"><button class="group-select" data-action="toggle-group" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-pressed="${pref?.preference === "liked"}" aria-label="${escape(group.name)} 선호"><span class="group-heading"><strong>${escape(group.name)}</strong><span class="group-check" aria-hidden="true">${pref?.preference === "liked" ? "✓" : "+"}</span></span><span class="group-description">${escape(group.description)}</span></button><div class="group-bottom"><small>${pref?.preference === "disliked" ? "추천에서 제외 중" : escape(group.examples)}</small><button class="group-exclude" data-action="dislike" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-label="${escape(group.name)} 제외">제외</button></div></div>`;
+          })
+          .join(
+            "",
+          )}</div></section><section class="panel padded"><h2>음식 이름으로 자세히 고르기</h2><p class="section-intro">먹고 싶은 음식을 검색하세요. 목록에 없어도 직접 등록할 수 있어요.</p><label class="search-box"><span aria-hidden="true">⌕</span><input type="search" id="food-search" placeholder="예: 불고기, 해물파전, 닭갈비" aria-label="음식 검색" value="${escape(searchQuery)}" autocomplete="off" maxlength="40" /></label><div id="food-results" class="search-results" aria-live="polite"><p class="loading">음식을 불러오는 중…</p></div></section></div><section class="panel padded saved-preferences"><h2>내가 고른 취향</h2><p class="section-intro">선택한 분류와 음식이 함께 추천에 반영돼요.</p>${preferenceList("liked")}${preferenceList("disliked")}<div class="tips-panel panel"><strong>좋아하는 범위 안에서도 골라 먹어요</strong><p>고기를 좋아하고 조류 고기를 제외하면 닭·오리 메뉴는 추천하지 않아요. 분류와 음식이 겹치면 제외 설정을 우선해요.</p><p>큰 분류는 메뉴 이름을 기준으로 비교해요. 재료·채식·알레르기 여부를 보증하지 않으며 전체 식단은 그대로 보여드려요.</p></div></section></div>`
+  }`;
 }
 function renderSettings() {
   const permission =
@@ -374,7 +393,7 @@ function renderSettings() {
           denied: "브라우저에서 차단됨",
         }[Notification.permission]
       : "미지원";
-  return `${heading("편하게 만나는 나의 학식", "계정과 알림을 관리하고 원하는 시간에 추천을 확인하세요.")}${!state.user ? authGate() : `<div class="settings-layout"><section class="panel padded"><h2>학식 알림</h2><p class="section-intro">한국 시간 기준으로 추천이 있는 날 알려드려요.</p><form id="notification-form"><div class="setting-field"><label class="checkbox-label"><input type="checkbox" name="enabled" ${state.settings.enabled ? "checked" : ""} />추천 알림 받기</label></div><div class="setting-field"><label for="notification-time">알림 시간</label><input type="time" id="notification-time" name="time" value="${String(state.settings.hour).padStart(2, "0")}:${String(state.settings.minute).padStart(2, "0")}" required /><p>이 웹사이트를 열어 둔 PC에서 작동해요. 설정 시각부터 15분 이내에 추천을 확인하며 하루 한 번 알려드려요.</p></div><div class="settings-actions"><button class="button primary" type="submit">설정 저장</button><button class="button" type="button" data-action="test-notification">알림 미리보기</button></div></form><div class="setting-field"><label>PC 알림 권한 · ${permission}</label><p>알림 권한을 허용하면 화면 밖에서도 PC 알림을 볼 수 있어요. 차단한 경우 브라우저 주소창의 사이트 설정에서 바꿀 수 있어요.</p><button class="button" data-action="notification-permission">PC 알림 허용</button></div><div id="notification-preview" aria-live="polite"></div></section><section class="panel padded"><h2>내 계정</h2><div class="account-card"><span class="avatar">${escape(state.user.nickname.slice(0, 1))}</span><div><strong>${escape(state.user.nickname)}</strong><p>${state.config.demoMode ? "로컬 시연 계정 · 실제 Google 계정이 아닙니다" : "Google로 로그인한 계정"}</p></div></div><p class="section-intro">취향과 알림 설정은 회원별로 저장됩니다. 로그아웃하면 이 PC에서의 로그인 상태가 해제됩니다.</p><div class="status-list"><div><span>좋아하는 음식</span><strong>${state.preferences.filter((p) => p.preference === "liked").length}개</strong></div><div><span>제외할 음식</span><strong>${state.preferences.filter((p) => p.preference === "disliked").length}개</strong></div><div><span>추천 방식</span><strong>${state.config.aiEnabled ? "기본 비교 + AI 유사 추천" : "음식 이름 기본 비교"}</strong></div><div><span>학교 식단 확인</span><strong>${escape(timeText(state.sync.checked_at))}</strong></div></div><div class="setting-field"><button class="button danger" data-action="logout">로그아웃</button></div>${state.config.demoMode ? '<p class="auth-note">로그아웃 후 시연을 다시 시작하면 새 계정으로 시작합니다. 현재 계정은 새로고침과 서버 재시작 후에도 유지됩니다.</p>' : ""}</section></div>`}`;
+  return `${heading("편하게 만나는 나의 학식", "계정과 알림을 관리하고 원하는 시간에 추천을 확인하세요.")}${!state.user ? authGate() : `<div class="settings-layout"><section class="panel padded"><h2>학식 알림</h2><p class="section-intro">한국 시간 기준으로 추천이 있는 날 알려드려요.</p><form id="notification-form"><div class="setting-field"><label class="checkbox-label"><input type="checkbox" name="enabled" ${state.settings.enabled ? "checked" : ""} />추천 알림 받기</label></div><div class="setting-field"><label for="notification-time">알림 시간</label><input type="time" id="notification-time" name="time" value="${String(state.settings.hour).padStart(2, "0")}:${String(state.settings.minute).padStart(2, "0")}" required /><p>이 웹사이트를 열어 둔 PC에서 작동해요. 설정 시각부터 15분 이내에 추천을 확인하며 하루 한 번 알려드려요.</p></div><div class="settings-actions"><button class="button primary" type="submit">설정 저장</button><button class="button" type="button" data-action="test-notification">알림 미리보기</button></div></form><div class="setting-field"><label>PC 알림 권한 · ${permission}</label><p>알림 권한을 허용하면 화면 밖에서도 PC 알림을 볼 수 있어요. 차단한 경우 브라우저 주소창의 사이트 설정에서 바꿀 수 있어요.</p><button class="button" data-action="notification-permission">PC 알림 허용</button></div><div id="notification-preview" aria-live="polite"></div></section><section class="panel padded"><h2>내 계정</h2><div class="account-card"><span class="avatar">${escape(state.user.nickname.slice(0, 1))}</span><div><strong>${escape(state.user.nickname)}</strong><p>${state.config.demoMode ? "로컬 시연 계정 · 실제 Google 계정이 아닙니다" : "Google로 로그인한 계정"}</p></div></div><p class="section-intro">취향과 알림 설정은 회원별로 저장됩니다. 로그아웃하면 이 PC에서의 로그인 상태가 해제됩니다.</p><div class="status-list"><div><span>좋아하는 음식</span><strong>${state.preferences.filter((p) => p.preference === "liked").length}개</strong></div><div><span>제외할 음식</span><strong>${state.preferences.filter((p) => p.preference === "disliked").length}개</strong></div><div><span>추천 방식</span><strong>${state.config.aiEnabled ? "기본 비교 + AI 유사 추천" : "큰 분류 + 음식 이름 비교"}</strong></div><div><span>학교 식단 확인</span><strong>${escape(timeText(state.sync.checked_at))}</strong></div></div><div class="setting-field"><button class="button danger" data-action="logout">로그아웃</button></div>${state.config.demoMode ? '<p class="auth-note">로그아웃 후 시연을 다시 시작하면 새 계정으로 시작합니다. 현재 계정은 새로고침과 서버 재시작 후에도 유지됩니다.</p>' : ""}</section></div>`}`;
 }
 function render() {
   accountBar();
@@ -396,15 +415,17 @@ function render() {
 async function loadPersonal() {
   if (!state.user) return;
   const userId = state.user.id;
-  const [prefs, settings, allergens] = await Promise.all([
+  const [prefs, settings, allergens, groups] = await Promise.all([
     api<Preference[]>("/preferences"),
     api<Settings>("/notifications"),
     api<{ id: string; name: string }[]>("/allergens"),
+    api<FoodGroup[]>("/food-groups"),
   ]);
   if (state.user?.id !== userId) return;
   state.preferences = prefs;
   state.settings = settings;
   state.allergens = allergens;
+  state.groups = groups;
 }
 async function loadDay() {
   const request = ++dayRequest,
@@ -458,14 +479,27 @@ async function searchFoods(
       return;
     const host = document.getElementById(target);
     if (!host) return;
-    host.innerHTML = foods.length
-      ? foods
-          .map((food) => {
-            const pref = state.preferences.find((p) => p.food.id === food.id);
-            return `<div class="food-row"><div><span class="food-name">${escape(food.name)}</span><small class="food-category">${categories[food.category] || "학교 식단 메뉴"}${pref ? ` · ${pref.preference === "liked" ? "선호 등록됨" : "제외 등록됨"}` : ""}</small></div><div class="food-buttons">${replacing ? `<button class="button small" data-action="replace-select" data-id="${escape(food.id)}">선택</button>` : `<button class="button small ${pref?.preference === "liked" ? "soft" : ""}" data-action="like" data-id="${escape(food.id)}" data-name="${escape(food.name)}" ${pref?.preference === "liked" ? "disabled" : ""}>♡ 좋아요</button><button class="button small" data-action="dislike" data-id="${escape(food.id)}" data-name="${escape(food.name)}">제외</button>`}</div></div>`;
-          })
-          .join("")
-      : '<div class="empty-state"><h3>검색 결과가 없어요</h3><p>다른 단어로 검색해 보세요.<br />학교 식단에 등록된 음식만 선택할 수 있어요.</p></div>';
+    const exact = foods.some(
+      (food) =>
+        food.name.replace(/\s+/g, "").toLowerCase() ===
+        query.trim().replace(/\s+/g, "").toLowerCase(),
+    );
+    const direct =
+      query.trim().length >= 2 && !exact
+        ? `<div class="direct-choice"><div><strong>‘${escape(query.trim())}’</strong><p>이 이름 그대로 취향에 등록할 수 있어요.</p></div><button class="button soft" data-action="${replacing ? "create-replace" : "create-like"}" data-name="${escape(query.trim())}">${replacing ? "이 음식으로 변경" : "직접 등록"}</button></div>`
+        : "";
+    host.innerHTML =
+      direct +
+      (foods.length
+        ? foods
+            .map((food) => {
+              const pref = state.preferences.find((p) => p.food.id === food.id);
+              return `<div class="food-row"><div><span class="food-name">${escape(food.name)}</span><small class="food-category">${food.kind === "group" ? "큰 분류" : food.kind === "dish" ? "음식 이름으로 선택" : categories[food.category] || "학교 식단 메뉴"}${pref ? ` · ${pref.preference === "liked" ? "선호 등록됨" : "제외 등록됨"}` : ""}</small></div><div class="food-buttons">${replacing ? `<button class="button small" data-action="replace-select" data-id="${escape(food.id)}">선택</button>` : `<button class="button small ${pref?.preference === "liked" ? "soft" : ""}" data-action="like" data-id="${escape(food.id)}" data-name="${escape(food.name)}" ${pref?.preference === "liked" ? "disabled" : ""}>♡ 좋아요</button><button class="button small" data-action="dislike" data-id="${escape(food.id)}" data-name="${escape(food.name)}">제외</button>`}</div></div>`;
+            })
+            .join("")
+        : direct
+          ? ""
+          : '<div class="empty-state"><p>음식 이름을 두 글자 이상 입력해 주세요.</p></div>');
   } catch (error) {
     const host = document.getElementById(target);
     if (host && request === (replacing ? replaceRequest : searchRequest))
@@ -578,6 +612,9 @@ async function handleAction(button: HTMLButtonElement) {
     "replace",
     "remove",
     "replace-select",
+    "toggle-group",
+    "create-like",
+    "create-replace",
   ].includes(action || "");
   if (guarded && !state.user) {
     await loginDialog();
@@ -646,6 +683,38 @@ async function handleAction(button: HTMLButtonElement) {
         input.value = name;
         input.focus();
         await searchFoods(name);
+        break;
+      }
+      case "toggle-group": {
+        const selected = state.preferences.some(
+          (pref) => pref.food.id === id && pref.preference === "liked",
+        );
+        if (selected)
+          await api(`/preferences/${encodeURIComponent(id)}`, "DELETE");
+        else
+          await api("/preferences", "PUT", { foodId: id, preference: "liked" });
+        await refreshAfterPreference();
+        toast(
+          `${name} ${selected ? "선택을 해제했어요." : "분류를 좋아하는 취향에 추가했어요."}`,
+        );
+        break;
+      }
+      case "create-like":
+      case "create-replace": {
+        const food = await api<Food>("/foods", "POST", { name });
+        if (action === "create-replace") {
+          await api("/preferences/replace", "PUT", {
+            previousFoodId: replaceId,
+            foodId: food.id,
+          });
+          closeModal();
+        } else
+          await api("/preferences", "PUT", {
+            foodId: food.id,
+            preference: "liked",
+          });
+        await refreshAfterPreference();
+        toast(`${food.name} 취향을 저장했어요.`);
         break;
       }
       case "like":

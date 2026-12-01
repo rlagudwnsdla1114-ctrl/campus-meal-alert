@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { initializeFoodCatalog } from "./food-catalog.ts";
 
 export function openDatabase(
   path = resolve("meal-data/local-data/campus-meal.db"),
@@ -48,5 +49,6 @@ export function openDatabase(
       PRIMARY KEY(user_id,date,push_token)
     );
   `);
+  initializeFoodCatalog(db);
   return db;
 }
