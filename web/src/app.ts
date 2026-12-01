@@ -173,6 +173,7 @@ const state: {
   preferences: Preference[];
   groups: FoodGroup[];
   recommendations: Recommendation[];
+  excludedMenus: { meal: MealType; menu: string }[];
   recStatus: string;
   recError: string;
   mealError: string;
@@ -195,6 +196,7 @@ const state: {
   preferences: [],
   groups: [],
   recommendations: [],
+  excludedMenus: [],
   recStatus: "ok",
   recError: "",
   mealError: "",
@@ -269,6 +271,7 @@ function clearUser() {
   state.loading = false;
   state.preferences = [];
   state.recommendations = [];
+  state.excludedMenus = [];
   state.recError = "";
   state.settings = { enabled: 0, hour: 8, minute: 0 };
   dayRequest++;
@@ -299,7 +302,10 @@ function mealCard(type: MealType) {
             const recommendation = state.recommendations.find(
               (r) => r.meal === type && r.menu === menu,
             );
-            return `<li class="${recommendation ? "recommended" : ""}"><span>${escape(menu)}</span><button class="menu-heart" data-action="find-food" data-name="${escape(menu)}" aria-label="${escape(menu)} 취향 등록">${recommendation ? "♥" : "♡"}</button></li>`;
+            const excluded = state.excludedMenus.some(
+              (item) => item.meal === type && item.menu === menu,
+            );
+            return `<li class="${excluded ? "excluded" : recommendation ? "recommended" : ""}"><span>${escape(menu)} ${excluded ? excludedBadge : ""}</span><button class="menu-heart" data-action="find-food" data-name="${escape(menu)}" aria-label="${escape(menu)} 취향 등록">${recommendation ? "♥" : "♡"}</button></li>`;
           })
           .join("")}</ul>`
       : `<p class="no-meal">${status === "closed" ? "이번 끼니는 쉬어가요.<br />다른 끼니를 확인해 주세요." : status === "unknown" ? "학교의 운영 정보를<br />확인하고 있어요." : "아직 식단이 등록되지 않았어요.<br />다른 날짜를 선택해 보세요."}</p>`
@@ -366,9 +372,12 @@ function renderMeals() {
     <div class="source-info"><span class="source-dot"></span><div>출처 · <a href="https://www.cnsu.ac.kr/univ/unilife/facilities/menu.do" target="_blank" rel="noopener noreferrer">충남도립대학교 공식 식단</a><br />${escape(timeText(state.sync.checked_at))}${state.sync.checked_at ? " 확인 · 15분마다 갱신" : " · 과거 공개 자료"}<br />학교 사정에 따라 메뉴가 달라질 수 있습니다.</div></div></section>${recommendationPanel()}</div>`;
 }
 
+const excludedBadge =
+  '<span class="excluded-badge"><span aria-hidden="true">⊘</span> 제외됨</span>';
+
 function preferenceList(kind: "liked" | "disliked") {
   const entries = state.preferences.filter((p) => p.preference === kind);
-  return `<section class="preference-section"><h3>${kind === "liked" ? "♡ 좋아하는 음식" : "제외할 음식"} <span class="rec-count">${entries.length}</span></h3>${entries.length ? entries.map((p) => `<div class="preference-row"><div><span class="food-name">${escape(p.food.name)}</span><small class="food-category">${kind === "liked" ? (p.food.kind === "group" ? "큰 분류 · 관련 메뉴를 함께 추천" : "구체적인 음식 · 이름으로 비교") : `${escape(reasons[p.reason || ""] || "기타")}${p.note ? ` · ${escape(p.note)}` : ""}`}</small></div><div class="row-actions"><button data-action="${kind === "liked" ? "replace" : "dislike"}" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">수정</button><button data-action="remove" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">삭제</button></div></div>`).join("") : `<p class="section-intro">${kind === "liked" ? "좋아하는 음식을 찾아 등록해 주세요." : "제외할 음식이 아직 없어요."}</p>`}</section>`;
+  return `<section class="preference-section"><h3>${kind === "liked" ? "♡ 좋아하는 음식" : "제외할 음식"} <span class="rec-count">${entries.length}</span></h3>${entries.length ? entries.map((p) => `<div class="preference-row ${kind === "disliked" ? "excluded" : ""}"><div><span class="food-name">${escape(p.food.name)}</span>${kind === "disliked" ? excludedBadge : ""}<small class="food-category">${kind === "liked" ? (p.food.kind === "group" ? "큰 분류 · 관련 메뉴를 함께 추천" : "구체적인 음식 · 이름으로 비교") : `${escape(reasons[p.reason || ""] || "기타")}${p.note ? ` · ${escape(p.note)}` : ""}`}</small></div><div class="row-actions"><button data-action="${kind === "liked" ? "replace" : "dislike"}" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">수정</button><button data-action="remove" data-id="${escape(p.food.id)}" data-name="${escape(p.food.name)}">삭제</button></div></div>`).join("") : `<p class="section-intro">${kind === "liked" ? "좋아하는 음식을 찾아 등록해 주세요." : "제외할 음식이 아직 없어요."}</p>`}</section>`;
 }
 function renderPreferences() {
   return `${heading("크게 골라도, 자세히 골라도 좋아요", "고기·채소 같은 큰 분류와 불고기·해물파전 같은 음식 이름을 함께 등록하세요.")}${
@@ -377,7 +386,7 @@ function renderPreferences() {
       : `<div class="preferences-layout"><div class="preference-picker"><section class="panel padded"><div class="section-title"><h2>큰 분류로 고르기</h2><span class="choice-hint">여러 개 선택 가능</span></div><p class="section-intro">고기는 육류와 조류를 모두 포함해요. 원하는 종류만 따로 골라도 좋아요.</p><div class="food-group-grid">${state.groups
           .map((group) => {
             const pref = state.preferences.find((p) => p.food.id === group.id);
-            return `<div class="food-group ${pref?.preference === "liked" ? "selected" : pref?.preference === "disliked" ? "excluded" : ""}"><button class="group-select" data-action="toggle-group" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-pressed="${pref?.preference === "liked"}" aria-label="${escape(group.name)} 선호"><span class="group-heading"><strong>${escape(group.name)}</strong><span class="group-check" aria-hidden="true">${pref?.preference === "liked" ? "✓" : "+"}</span></span><span class="group-description">${escape(group.description)}</span></button><div class="group-bottom"><small>${pref?.preference === "disliked" ? "추천에서 제외 중" : escape(group.examples)}</small><button class="group-exclude" data-action="dislike" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-label="${escape(group.name)} 제외">제외</button></div></div>`;
+            return `<div class="food-group ${pref?.preference === "liked" ? "selected" : pref?.preference === "disliked" ? "excluded" : ""}"><button class="group-select" data-action="toggle-group" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-pressed="${pref?.preference === "liked"}" aria-label="${escape(group.name)} 선호"><span class="group-heading"><strong>${escape(group.name)}</strong>${pref?.preference === "disliked" ? excludedBadge : `<span class="group-check" aria-hidden="true">${pref?.preference === "liked" ? "✓" : "+"}</span>`}</span><span class="group-description">${escape(group.description)}</span></button><div class="group-bottom"><small>${pref?.preference === "disliked" ? "추천에서 제외 중" : escape(group.examples)}</small><button class="group-exclude" data-action="dislike" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-label="${escape(group.name)} ${pref?.preference === "disliked" ? "제외 사유 수정" : "제외"}">${pref?.preference === "disliked" ? "사유 수정" : "제외"}</button></div></div>`;
           })
           .join(
             "",
@@ -435,13 +444,16 @@ async function loadDay() {
   state.mealError = "";
   state.recError = "";
   state.recommendations = [];
+  state.excludedMenus = [];
   render();
   const result = await Promise.allSettled([
     api<MealData>(`/meals?date=${date}`),
     state.user
-      ? api<{ status: string; recommendations: Recommendation[] }>(
-          `/recommendations?date=${date}`,
-        )
+      ? api<{
+          status: string;
+          recommendations: Recommendation[];
+          excludedMenus: { meal: MealType; menu: string }[];
+        }>(`/recommendations?date=${date}`)
       : Promise.resolve(null),
   ]);
   if (
@@ -458,6 +470,7 @@ async function loadDay() {
   }
   if (result[1].status === "fulfilled" && result[1].value) {
     state.recommendations = result[1].value.recommendations;
+    state.excludedMenus = result[1].value.excludedMenus ?? [];
     state.recStatus = result[1].value.status;
   } else if (result[1].status === "rejected")
     state.recError = errorMessage(result[1].reason);
@@ -494,7 +507,7 @@ async function searchFoods(
         ? foods
             .map((food) => {
               const pref = state.preferences.find((p) => p.food.id === food.id);
-              return `<div class="food-row"><div><span class="food-name">${escape(food.name)}</span><small class="food-category">${food.kind === "group" ? "큰 분류" : food.kind === "dish" ? "음식 이름으로 선택" : categories[food.category] || "학교 식단 메뉴"}${pref ? ` · ${pref.preference === "liked" ? "선호 등록됨" : "제외 등록됨"}` : ""}</small></div><div class="food-buttons">${replacing ? `<button class="button small" data-action="replace-select" data-id="${escape(food.id)}">선택</button>` : `<button class="button small ${pref?.preference === "liked" ? "soft" : ""}" data-action="like" data-id="${escape(food.id)}" data-name="${escape(food.name)}" ${pref?.preference === "liked" ? "disabled" : ""}>♡ 좋아요</button><button class="button small" data-action="dislike" data-id="${escape(food.id)}" data-name="${escape(food.name)}">제외</button>`}</div></div>`;
+              return `<div class="food-row ${pref?.preference === "disliked" ? "excluded" : ""}"><div><span class="food-name">${escape(food.name)}</span>${pref?.preference === "disliked" ? excludedBadge : ""}<small class="food-category">${food.kind === "group" ? "큰 분류" : food.kind === "dish" ? "음식 이름으로 선택" : categories[food.category] || "학교 식단 메뉴"}${pref ? ` · ${pref.preference === "liked" ? "선호 등록됨" : "제외 등록됨"}` : ""}</small></div><div class="food-buttons">${replacing ? `<button class="button small" data-action="replace-select" data-id="${escape(food.id)}">선택</button>` : `<button class="button small ${pref?.preference === "liked" ? "soft" : ""}" data-action="like" data-id="${escape(food.id)}" data-name="${escape(food.name)}" ${pref?.preference === "liked" ? "disabled" : ""}>♡ 좋아요</button><button class="button small ${pref?.preference === "disliked" ? "excluded-action" : ""}" data-action="dislike" data-id="${escape(food.id)}" data-name="${escape(food.name)}" aria-label="${escape(food.name)} ${pref?.preference === "disliked" ? "제외 사유 수정" : "제외"}">${pref?.preference === "disliked" ? "사유 수정" : "제외"}</button>`}</div></div>`;
             })
             .join("")
         : direct

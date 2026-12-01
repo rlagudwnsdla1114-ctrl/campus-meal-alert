@@ -28,7 +28,7 @@ function fixture() {
         date: "2026-12-01",
         meal: "breakfast",
         status: "available",
-        foods: ["계란말이", "시금치나물"],
+        foods: ["계란말이", "시금치나물", "김치"],
         sourceUrl: "test",
       },
       {
@@ -159,6 +159,15 @@ test("상위 분류 선호와 하위 분류 제외, 개별 메뉴 제외 모두 
       result.data.recommendations.map((item) => item.menu),
       ["돈육김치찌개"],
     );
+    assert.deepEqual(
+      result.data.excludedMenus.map((item) => item.menu).sort(),
+      ["간장불고기", "닭갈비", "훈제오리"].sort(),
+    );
+    assert.equal(
+      result.data.excludedMenus.find((item) => item.menu === "간장불고기")!
+        .foodId,
+      beefId,
+    );
     assert.equal(
       f.db
         .prepare("SELECT count(*) n FROM meal_items WHERE food_id=?")
@@ -169,6 +178,23 @@ test("상위 분류 선호와 하위 분류 제외, 개별 메뉴 제외 모두 
     const excluded = await f.recommend();
     assert.ok(excluded.ok);
     assert.equal(excluded.data.recommendations.length, 0);
+    f.preference(groupId("meat"));
+    f.preference(groupId("vegetables"), "disliked");
+    const vegetableExcluded = await f.recommend();
+    assert.ok(vegetableExcluded.ok);
+    assert.ok(
+      vegetableExcluded.data.excludedMenus.some((item) => item.menu === "김치"),
+    );
+    assert.ok(
+      !vegetableExcluded.data.excludedMenus.some(
+        (item) => item.menu === "돈육김치찌개",
+      ),
+    );
+    assert.ok(
+      vegetableExcluded.data.recommendations.some(
+        (item) => item.menu === "돈육김치찌개",
+      ),
+    );
   } finally {
     f.db.close();
   }

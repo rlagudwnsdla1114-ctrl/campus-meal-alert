@@ -72,6 +72,7 @@ export function prepareGroupPreferences(
   const specific = preferences.filter((pref) => !getGroup(pref.food.id));
   const input: RecommendInput = {
     ...raw,
+    meals: { breakfast: [], lunch: [], dinner: [] },
     liked: specific
       .filter((pref) => pref.preference === "liked")
       .map((pref) => pref.food.name),
@@ -79,17 +80,22 @@ export function prepareGroupPreferences(
       .filter((pref) => pref.preference === "disliked")
       .map((pref) => pref.food.name),
   };
-  for (const menu of Object.values(raw.meals).flat()) {
-    if (disliked.some((group) => classifyMenu(menu).has(group.key)))
-      input.disliked.push(menu);
-  }
-  input.disliked = [...new Set(input.disliked)];
   const excluded = normalizeList(input.disliked);
+  const excludedMenus: { meal: MealType; menu: string }[] = [];
   const recommendations: GroupRecommendation[] = [];
   for (const meal of ["breakfast", "lunch", "dinner"] as MealType[]) {
     for (const menu of raw.meals[meal]) {
-      if (isDisliked(menu, excluded)) continue;
       const matches = classifyMenu(menu);
+      if (
+        isDisliked(menu, excluded) ||
+        disliked.some((group) => matches.has(group.key))
+      ) {
+        excludedMenus.push({ meal, menu });
+        continue;
+      }
+      // Group exclusions apply to this classified menu only. Turning a matched
+      // side such as "김치" into a substring rule would also exclude meat stews.
+      input.meals[meal].push(menu);
       // A child label explains a match better than its umbrella parent.
       const group =
         liked.find((group) => group.parent && matches.has(group.key)) ??
@@ -105,5 +111,5 @@ export function prepareGroupPreferences(
         });
     }
   }
-  return { input, recommendations };
+  return { input, recommendations, excludedMenus };
 }

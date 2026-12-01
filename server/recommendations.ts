@@ -110,5 +110,19 @@ export async function getRecommendations(
     if (!food) throw new Error("Recommendation food mapping failed");
     return { ...item, foodId: String(food.id) };
   });
-  return { ok: true as const, data: { date, status, recommendations } };
+  const excludedMenus = rows
+    .filter((row) =>
+      grouped.excludedMenus.some(
+        (item) => item.meal === row.meal_type && item.menu === row.name,
+      ),
+    )
+    .map((row) => ({
+      meal: row.meal_type as MealType,
+      menu: String(row.name),
+      foodId: String(row.id),
+    }));
+  return {
+    ok: true as const,
+    data: { date, status, recommendations, excludedMenus },
+  };
 }

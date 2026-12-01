@@ -592,6 +592,18 @@ main {
   opacity: 1;
   color: #699b46;
 }
+.menu-list li.excluded {
+  color: #84351f;
+  background: #fff1ed;
+  border-left: 3px solid #bf715a;
+  border-radius: 5px;
+  padding: 4px 6px;
+  margin: 0 -6px;
+}
+.menu-list li.excluded .menu-heart {
+  color: #a25843;
+  opacity: 1;
+}
 .no-meal {
   padding: 25px 0;
   color: #8a978e;
@@ -795,8 +807,46 @@ main {
   box-shadow: inset 0 0 0 1px #3a7a60;
 }
 .food-group.excluded {
-  background: #fff6ee;
-  border-color: #d3a783;
+  background: #fff1ed;
+  border-color: #bf715a;
+  box-shadow: inset 0 0 0 1px #bf715a;
+}
+.excluded-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 7px;
+  padding: 3px 7px;
+  border: 1px solid #ebc0b4;
+  border-radius: 5px;
+  background: #ffe0d6;
+  color: #84351f;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.food-group.excluded .group-heading,
+.food-group.excluded .group-exclude {
+  color: #84351f;
+}
+.food-row.excluded,
+.preference-row.excluded {
+  background: #fff1ed;
+  border-left: 3px solid #bf715a;
+  border-radius: 7px;
+  padding: 12px;
+  margin-top: 5px;
+  margin-bottom: 5px;
+}
+.food-row.excluded .food-category,
+.preference-row.excluded .food-category {
+  color: #855e50;
+}
+.button.excluded-action {
+  color: #84351f;
+  border-color: #d4a391;
+  background: #fff8f5;
 }
 .group-select {
   border: 0;
