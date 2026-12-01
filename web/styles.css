@@ -1518,6 +1518,26 @@ dialog .divider:after {
   }
 }
 
+.information-page {
+  max-width: 840px;
+  margin: 36px auto;
+  padding: 32px;
+  background: #fff;
+  border-radius: 16px;
+  line-height: 1.85;
+}
+.information-page h1 {
+  margin-top: 24px;
+}
+.information-page h2 {
+  margin-top: 28px;
+  font-size: 1.2rem;
+}
+.information-page a {
+  color: #1c5e48;
+  text-decoration: underline;
+}
+
 /* Keep the three meals visible on a typical PC presentation screen. */
 @media (min-width: 1201px) {
   main {
