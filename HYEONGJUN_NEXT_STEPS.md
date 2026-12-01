@@ -14,7 +14,9 @@
 |---|---|---|
 | 학교 식단 | web/src/app.ts | GET /meals → getDailyMeals |
 | 날짜·끼니 필터 | web/src/app.ts | date 상태와 mealStatus, 해당 날짜 HTTP 조회 |
-| 음식 검색 | web/src/app.ts | GET /foods → foods 검색 |
+| 음식 검색 | web/src/app.ts | GET /foods → 분류·음식 이름·학교 메뉴 검색 |
+| 큰 분류·직접 음식 등록 | web/src/app.ts | GET /food-groups, POST /foods → food-catalog.ts |
+| 분류 추천·제외 | server/group-recommendations.ts | 큰 분류를 실제 식단에 비교, 제외 우선·중복 제거 |
 | 취향 조회·등록·삭제 | web/src/app.ts | /preferences → listPreferences/savePreference/removePreference |
 | 선호 음식 변경 | web/src/app.ts | PUT /preferences/replace → updateLikedFood |
 | Google 로그인 | web/src/app.ts | GIS ID token → /auth/google → 서버 검증 → HttpOnly 쿠키 |

@@ -32,6 +32,8 @@
 - [PC 실행 및 전체 README](https://github.com/rlagudwnsdla1114-ctrl/campus-meal-alert/blob/main/README.md)
 - [형준 연결 계약](HYEONGJUN_NEXT_STEPS.md)
 - [교수님 시연 순서](https://github.com/rlagudwnsdla1114-ctrl/campus-meal-alert/blob/main/docs/DEMO_GUIDE.md)
-- [전체 101개 테스트 및 브라우저 검증 결과](https://github.com/rlagudwnsdla1114-ctrl/campus-meal-alert/blob/main/docs/INTEGRATION_STATUS.md)
+- [전체 통합 테스트 및 브라우저 검증 결과](https://github.com/rlagudwnsdla1114-ctrl/campus-meal-alert/blob/main/docs/INTEGRATION_STATUS.md)
 
 이전 README 원문은 [보존 문서](docs/archive/YEONGUNG_README-before-PC.md)에 남겼습니다.
+
+큰 음식 분류(고기·육류·조류·채소 등)와 구체적인 음식 이름을 함께 고르는 기능은 main/hyeongjun의 형준 서버·PC 화면에 추가했습니다. 기존 데이터 CRUD를 재사용하며 영웅 모듈 소스는 유지합니다.
