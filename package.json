@@ -3,9 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx --env-file-if-exists=.env server/index.ts",
+    "start": "npm run build && tsx --env-file-if-exists=.env server/index.ts",
+    "demo": "npm run build && tsx --env-file-if-exists=.env server/index.ts --demo",
+    "build": "tsc -p web/tsconfig.json",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
+    "lint:web": "prettier --check web/src/app.ts web/styles.css web/index.html",
     "test": "tsx --test server/tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck:web",
     "test:data": "npm --prefix meal-data test",
     "test:ai": "npm --prefix ai-recommendation test"
   },

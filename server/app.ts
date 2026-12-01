@@ -21,6 +21,8 @@ import {
 import type { SavePreferenceInput } from "../meal-data/design/contracts.ts";
 import type { SimilarityProvider } from "../ai-recommendation/src/ai/provider.ts";
 import { getRecommendations } from "./recommendations.ts";
+import { randomUUID } from "node:crypto";
+import { requestAuthorization, sessionCookie, serveWeb } from "./web.ts";
 
 class HttpError extends Error {
   constructor(
@@ -82,6 +84,9 @@ export function createApp(options: {
   provider?: SimilarityProvider;
   cafeteriaId: string;
   allowedOrigins?: string[];
+  googleClientId?: string;
+  demoMode?: boolean;
+  secureCookies?: boolean;
 }) {
   const { db, verifyGoogle, provider, cafeteriaId } = options;
   const loginAttempts = new Map<string, { until: number; count: number }>();
@@ -95,7 +100,7 @@ export function createApp(options: {
         res.setHeader("Vary", "Origin");
         res.setHeader(
           "Access-Control-Allow-Headers",
-          "Authorization,Content-Type",
+          "Authorization,Content-Type,X-Campus-Client",
         );
         res.setHeader(
           "Access-Control-Allow-Methods",
@@ -109,6 +114,52 @@ export function createApp(options: {
       }
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
+      if (serveWeb(req, res, url.pathname)) return;
+      const authorization = requestAuthorization(req);
+      if (route === "GET /config") {
+        send(res, {
+          ok: true,
+          data: {
+            googleClientId: options.googleClientId ?? "",
+            demoMode: options.demoMode === true,
+            aiEnabled: Boolean(provider),
+            school: "충남도립대학교",
+            timeZone: "Asia/Seoul",
+          },
+        });
+        return;
+      }
+      if (route === "POST /auth/demo") {
+        const address = req.socket.remoteAddress;
+        if (
+          !options.demoMode ||
+          !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address ?? "")
+        )
+          throw new HttpError(
+            404,
+            "NOT_FOUND",
+            "시연 계정을 사용할 수 없어요.",
+          );
+        const existing = authenticatedUser(db, authorization);
+        if (existing) {
+          send(res, { ok: true, data: { user: existing } });
+          return;
+        }
+        const session = createSession(
+          db,
+          { sub: `demo-${randomUUID()}`, name: "시연 사용자" },
+          "local",
+        );
+        res.setHeader(
+          "Set-Cookie",
+          sessionCookie(session.token, options.secureCookies),
+        );
+        send(res, {
+          ok: true,
+          data: { user: session.user, expiresAt: session.expiresAt },
+        });
+        return;
+      }
       if (route === "GET /health") {
         send(res, { ok: true, data: { status: "ready" } });
         return;
@@ -151,7 +202,17 @@ export function createApp(options: {
             "구글 로그인을 확인하지 못했어요. 다시 시도해 주세요.",
           );
         }
-        send(res, { ok: true, data: createSession(db, identity) });
+        const session = createSession(db, identity);
+        if (req.headers["x-campus-client"] === "web") {
+          res.setHeader(
+            "Set-Cookie",
+            sessionCookie(session.token, options.secureCookies),
+          );
+          send(res, {
+            ok: true,
+            data: { user: session.user, expiresAt: session.expiresAt },
+          });
+        } else send(res, { ok: true, data: session });
         return;
       }
       if (route === "GET /meals") {
@@ -175,10 +236,16 @@ export function createApp(options: {
             "SELECT MIN(date) AS firstDate,MAX(date) AS lastDate FROM meals WHERE cafeteria_id=?",
           )
           .get(cafeteriaId);
-        send(res, { ok: true, data: { ...sync, ...range } });
+        const dates = db
+          .prepare(
+            "SELECT DISTINCT date FROM meals WHERE cafeteria_id=? ORDER BY date",
+          )
+          .all(cafeteriaId)
+          .map((row) => row.date);
+        send(res, { ok: true, data: { ...sync, ...range, dates } });
         return;
       }
-      const user = authenticatedUser(db, req.headers.authorization);
+      const user = authenticatedUser(db, authorization);
       if (!user)
         throw new HttpError(401, "UNAUTHENTICATED", "구글 로그인이 필요해요.");
       const ctx = { userId: user.id };
@@ -188,8 +255,9 @@ export function createApp(options: {
       }
       if (route === "POST /auth/logout") {
         db.prepare("DELETE FROM sessions WHERE token_hash=?").run(
-          tokenHash(req.headers.authorization!.slice(7)),
+          tokenHash(authorization!.slice(7)),
         );
+        res.setHeader("Set-Cookie", sessionCookie("", options.secureCookies));
         send(res, { ok: true, data: null });
         return;
       }
@@ -293,11 +361,7 @@ export function createApp(options: {
         db.prepare(
           `INSERT INTO devices(push_token,user_id,session_hash) VALUES(?,?,?) ON CONFLICT(push_token)
           DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash`,
-        ).run(
-          data.pushToken,
-          user.id,
-          tokenHash(req.headers.authorization!.slice(7)),
-        );
+        ).run(data.pushToken, user.id, tokenHash(authorization!.slice(7)));
         send(res, { ok: true, data: null });
         return;
       }

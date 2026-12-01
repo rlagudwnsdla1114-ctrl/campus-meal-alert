@@ -24,16 +24,20 @@ export function googleVerifier(clientIds: string[]): VerifyGoogle {
   };
 }
 
-export function createSession(db: DatabaseSync, identity: GoogleIdentity) {
+export function createSession(
+  db: DatabaseSync,
+  identity: GoogleIdentity,
+  provider: "google" | "local" = "google",
+) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
   db.exec("BEGIN IMMEDIATE");
   try {
     const account = db
       .prepare(
-        "SELECT user_id FROM auth_accounts WHERE provider='google' AND provider_subject=?",
+        "SELECT user_id FROM auth_accounts WHERE provider=? AND provider_subject=?",
       )
-      .get(identity.sub);
+      .get(provider, identity.sub);
     const userId = account ? String(account.user_id) : randomUUID();
     if (!account) {
       db.prepare("INSERT INTO users(id,nickname) VALUES(?,?)").run(
@@ -41,8 +45,8 @@ export function createSession(db: DatabaseSync, identity: GoogleIdentity) {
         identity.name?.trim().slice(0, 100) || "학식 친구",
       );
       db.prepare(
-        "INSERT INTO auth_accounts(id,user_id,provider,provider_subject) VALUES(?,?,'google',?)",
-      ).run(randomUUID(), userId, identity.sub);
+        "INSERT INTO auth_accounts(id,user_id,provider,provider_subject) VALUES(?,?,?,?)",
+      ).run(randomUUID(), userId, provider, identity.sub);
     }
     db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(Date.now());
     db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1c5e48" />
+    <meta
+      name="description"
+      content="충남도립대학교 식단과 내 취향에 맞는 학식 추천"
+    />
+    <title>오늘의 학식 · 충남도립대학교</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">본문으로 이동</a>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#meals"
+          ><img src="/icon.svg" alt="" /><span
+            >오늘의 학식<small>CAMPUS MEAL</small></span
+          ></a
+        >
+        <div class="school">
+          <span class="school-icon">C</span>
+          <div>충남도립대학교<small>학생식당</small></div>
+        </div>
+        <p class="nav-label">나의 캠퍼스</p>
+        <nav aria-label="주 메뉴">
+          <a href="#meals" data-nav="meals"
+            ><span aria-hidden="true">▦</span> 식단 둘러보기</a
+          >
+          <a href="#preferences" data-nav="preferences"
+            ><span aria-hidden="true">♡</span> 내 음식 취향</a
+          >
+          <a href="#settings" data-nav="settings"
+            ><span aria-hidden="true">♧</span> 알림 · 계정</a
+          >
+        </nav>
+        <div class="sidebar-note">
+          <span class="leaf" aria-hidden="true">✦</span
+          ><strong>좋아하는 한 끼를<br />놓치지 않도록.</strong>
+          <p>내가 고른 취향으로<br />오늘의 메뉴를 만나보세요.</p>
+        </div>
+        <div class="sidebar-bottom">
+          <span>학교 공식 식단 기반</span><small>조식 · 중식 · 석식</small>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="breadcrumb">
+            나의 캠퍼스 <span>/</span>
+            <strong id="page-title">식단 둘러보기</strong>
+          </div>
+          <div id="account-bar" class="account-bar"></div>
+        </header>
+        <main id="content" tabindex="-1">
+          <div class="loading">식단을 준비하고 있어요…</div>
+        </main>
+        <footer>
+          오늘의 학식
+          <span>충남도립대학교 공식 게시 자료를 바탕으로 제공합니다.</span
+          ><a
+            href="https://www.cnsu.ac.kr/univ/unilife/facilities/menu.do"
+            target="_blank"
+            rel="noopener noreferrer"
+            >공식 식단 보기</a
+          >
+        </footer>
+      </div>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  </body>
+</html>
