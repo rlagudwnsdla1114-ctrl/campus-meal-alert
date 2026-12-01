@@ -5,6 +5,7 @@ import type {
   Recommendation,
 } from "../ai-recommendation/src/types.ts";
 import { parseResponse } from "../ai-recommendation/src/ai/parseResponse.ts";
+import { allergyAdvice } from "./allergies.ts";
 import { getRecommendationInput } from "../meal-data/db/recommendation-input.ts";
 import { listPreferences } from "../meal-data/db/preferences.ts";
 import {
@@ -123,6 +124,12 @@ export async function getRecommendations(
     }));
   return {
     ok: true as const,
-    data: { date, status, recommendations, excludedMenus },
+    data: {
+      date,
+      status,
+      recommendations,
+      excludedMenus,
+      allergyAdvice: allergyAdvice(db, userId, current.data.meals),
+    },
   };
 }

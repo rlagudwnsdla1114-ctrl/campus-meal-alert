@@ -105,7 +105,7 @@ export async function deliverNotifications(
         const ticket = await send({
           to: String(device.push_token),
           title: "오늘의 학식 추천",
-          body: `좋아하는 메뉴와 맞는 추천 ${output.data.recommendations.length}개가 있어요.`,
+          body: `좋아하는 메뉴와 맞는 추천 ${output.data.recommendations.length}개가 있어요.${output.data.allergyAdvice.selected.length ? " 알레르기 유발 식품 포함 가능성은 식당에 확인해 주세요." : ""}`,
           data: { date },
           channelId: "meals",
         });

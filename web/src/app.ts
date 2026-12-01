@@ -27,6 +27,11 @@ interface Recommendation {
   score: number;
   reason: string;
 }
+interface AllergyAdvice {
+  selected: { id: string; name: string }[];
+  notice: string;
+  warnings: { meal: MealType; menu: string; allergens: string[] }[];
+}
 interface MealData {
   date: string;
   meals: Record<MealType, string[]>;
@@ -181,6 +186,8 @@ const state: {
   sync: SyncInfo;
   settings: Settings;
   allergens: { id: string; name: string }[];
+  allergyIds: string[];
+  allergyAdvice: AllergyAdvice | null;
 } = {
   config: {
     googleClientId: "",
@@ -204,6 +211,8 @@ const state: {
   sync: { dates: [] },
   settings: { enabled: 0, hour: 8, minute: 0 },
   allergens: [],
+  allergyIds: [],
+  allergyAdvice: null,
 };
 let searchQuery = "";
 let dayRequest = 0,
@@ -266,6 +275,8 @@ function toast(message: string) {
   );
 }
 function clearUser() {
+  state.allergyIds = [];
+  state.allergyAdvice = null;
   state.user = null;
   searchQuery = "";
   state.loading = false;
@@ -292,6 +303,24 @@ const authGate = () =>
   `<section class="empty-state wide-empty"><span class="empty-icon" aria-hidden="true">♡</span><h3>내 취향으로 시작하는 한 끼</h3><p>로그인하면 좋아하는 음식과 피하고 싶은 음식을 저장하고<br />나에게 맞는 추천을 받을 수 있어요.</p><button class="button primary" data-action="login">${state.config.demoMode ? "시연 계정으로 시작하기" : "Google로 로그인"}</button></section>`;
 const bowl = `<svg class="hero-art" aria-hidden="true" viewBox="0 0 180 110"><ellipse cx="94" cy="94" rx="67" ry="8" fill="#d1ddc7"/><path d="M34 48h117c-3 31-24 48-58 48S39 78 34 48" fill="#fcfdf6"/><ellipse cx="92" cy="49" rx="59" ry="16" fill="#b8ca99"/><ellipse cx="92" cy="47" rx="48" ry="11" fill="#e3e9c7"/><path d="M48 46c5-19 22-18 25 1m1-3c3-23 21-25 28 1m-2 2c10-19 32-16 36 2" fill="#6e9263"/><circle cx="79" cy="44" r="8" fill="#dcb485"/><circle cx="101" cy="43" r="9" fill="#f5d28a"/><path d="m126 8-25 36m34-31-27 33" stroke="#43664b" stroke-width="4" stroke-linecap="round"/><path d="M58 16c-6 5 7 6 0 12m23-20c-6 5 7 6 0 12" stroke="#a4b789" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 
+function allergyWarning(meal: MealType, menu: string) {
+  const warning = state.allergyAdvice?.warnings.find(
+    (w) => w.meal === meal && w.menu === menu,
+  );
+  return warning
+    ? `<small class="allergy-menu-warning"><strong>⚠ 알레르기 주의</strong><br />${escape(warning.allergens.join(" · "))} 관련 식품이 포함될 수 있어요. 식당에 확인해 주세요.</small>`
+    : "";
+}
+function allergyBanner() {
+  const selected =
+    state.allergyAdvice?.selected ??
+    state.allergens.filter((a) => state.allergyIds.includes(a.id));
+  if (!selected.length) return "";
+  return `<section class="allergy-notice" aria-label="알레르기 주의 안내"><strong>⚠ 알레르기 주의 · ${escape(selected.map((a) => a.name).join(" · "))}</strong><p>${escape(state.allergyAdvice?.notice || "메뉴의 원재료 정보가 확인되지 않았어요. 알레르기 유발 식품이 포함될 수 있으니 먹기 전에 식당에 원재료와 조리 중 섞임 여부를 확인해 주세요. 주의 표시가 없거나 추천된 메뉴도 안전을 보장하지 않아요.")}</p><a href="#preferences">알레르기 항목 관리</a></section>`;
+}
+function allergyForm() {
+  return `<section class="panel padded allergy-panel"><h2>알레르기 주의 항목</h2><p class="section-intro">알레르기가 있는 항목을 선택해 저장하세요. 같은 Google 계정으로 다른 PC에서도 불러올 수 있어요.</p><div class="allergy-notice"><strong>포함될 가능성을 알려드리는 참고 안내예요.</strong><p>메뉴 이름만 비교하므로 양념·육수·조리 중 섞임은 확인할 수 없어요. 표시가 없는 메뉴도 안전하다는 뜻은 아니며, 식사 전 식당에 확인해 주세요. 목록에 없는 알레르기도 식당에 직접 알려 주세요.</p></div><form id="allergy-form"><fieldset class="allergy-options"><legend>주의할 식품 (여러 개 선택 가능)</legend>${state.allergens.map((a) => `<label class="checkbox-label"><input type="checkbox" name="allergen" value="${escape(a.id)}" ${state.allergyIds.includes(a.id) ? "checked" : ""} />${escape(a.name)}</label>`).join("")}</fieldset><p class="auth-note">선택한 항목은 계정에 저장되어 주의 안내에 사용돼요. 선택을 해제한 뒤 저장하면 주의 목록에서 빠져요. 음식별 제외 기록은 별도로 유지됩니다.</p><p id="form-error" class="error-inline" role="alert"></p><button class="button primary" type="submit">알레르기 항목 저장</button><span class="allergy-saved">현재 저장된 항목 ${state.allergyIds.length}개</span></form></section>`;
+}
 function mealCard(type: MealType) {
   const status = state.meals?.mealStatus[type] || "not_registered";
   const menus = state.meals?.meals[type] || [];
@@ -305,7 +334,8 @@ function mealCard(type: MealType) {
             const excluded = state.excludedMenus.some(
               (item) => item.meal === type && item.menu === menu,
             );
-            return `<li class="${excluded ? "excluded" : recommendation ? "recommended" : ""}"><span>${escape(menu)} ${excluded ? excludedBadge : ""}</span><button class="menu-heart" data-action="find-food" data-name="${escape(menu)}" aria-label="${escape(menu)} 취향 등록">${recommendation ? "♥" : "♡"}</button></li>`;
+            const warning = allergyWarning(type, menu);
+            return `<li class="${warning ? "allergy-caution " : ""}${excluded ? "excluded" : recommendation ? "recommended" : ""}"><span>${escape(menu)} ${excluded ? excludedBadge : ""}${warning}</span><button class="menu-heart" data-action="find-food" data-name="${escape(menu)}" aria-label="${escape(menu)} 취향 등록">${recommendation ? "♥" : "♡"}</button></li>`;
           })
           .join("")}</ul>`
       : `<p class="no-meal">${status === "closed" ? "이번 끼니는 쉬어가요.<br />다른 끼니를 확인해 주세요." : status === "unknown" ? "학교의 운영 정보를<br />확인하고 있어요." : "아직 식단이 등록되지 않았어요.<br />다른 날짜를 선택해 보세요."}</p>`
@@ -333,7 +363,7 @@ function recommendationPanel() {
     content = recs
       .map(
         (r) =>
-          `<article class="recommendation-card"><div class="rec-label"><span>${labels[r.meal]} · ${r.type === "similar" ? "AI 유사 추천" : r.type === "group" ? "분류 일치" : "취향 일치"}</span><span aria-hidden="true">✦</span></div><h3>${escape(r.menu)}</h3><p>${escape(r.reason)}</p><div class="rec-actions"><span class="rec-reason">♡ ${escape(r.matchedFood)}</span><button class="button small" data-action="dislike" data-id="${escape(r.foodId)}" data-name="${escape(r.menu)}">싫어요</button></div></article>`,
+          `<article class="recommendation-card"><div class="rec-label"><span>${labels[r.meal]} · ${r.type === "similar" ? "AI 유사 추천" : r.type === "group" ? "분류 일치" : "취향 일치"}</span><span aria-hidden="true">✦</span></div><h3>${escape(r.menu)}</h3>${allergyWarning(r.meal, r.menu)}<p>${escape(r.reason)}</p><div class="rec-actions"><span class="rec-reason">♡ ${escape(r.matchedFood)}</span><button class="button small" data-action="dislike" data-id="${escape(r.foodId)}" data-name="${escape(r.menu)}">싫어요</button></div></article>`,
       )
       .join("");
   return `<aside class="recommendation-column"><section class="panel recommendation-panel"><div class="section-title"><h2>나를 위한 추천</h2><span class="rec-count">${recs.length}</span></div><p class="intro">내가 좋아하는 음식과 오늘의 식단을 비교해요.</p>${state.user && (!state.config.aiEnabled || state.recStatus === "fallback") ? `<div class="notice">${state.config.aiEnabled ? "AI 연결이 원활하지 않아 기본 비교 결과를 보여드려요." : "선택한 큰 분류와 음식 이름을 기준으로 추천해요."}</div>` : ""}${content}</section><section class="panel tips-panel"><strong>취향이 쌓이면, 선택이 쉬워져요</strong><p>좋아하는 음식은 추천의 기준으로,<br />싫어하는 음식은 제외 기준으로 사용해요.</p>${
@@ -365,7 +395,7 @@ function renderMeals() {
     <section class="hero"><div><span class="hero-label">A LITTLE TASTE OF YOUR DAY</span><h2>${state.user ? `${escape(state.user.nickname)}님, 맛있는 하루 보내세요.` : "좋아하는 메뉴가 있는 날, 오늘의 학식."}</h2><p>${state.preferences.filter((p) => p.preference === "liked").length ? "등록한 취향에 맞는 메뉴를 오른쪽 추천에서 확인하세요." : "음식 취향을 등록하고 나만의 한 끼를 발견해 보세요."}</p></div>${bowl}</section>
     ${state.config.demoMode ? '<div class="notice">로컬 시연 모드입니다. 별도 시연 계정과 DB를 사용하며, 식단은 표시된 날짜의 실제 학교 자료입니다.</div>' : ""}
     ${state.sync.error ? '<div class="notice">학교의 최신 식단을 확인하지 못해 저장된 자료를 표시하고 있어요. 날짜와 확인 시각을 확인해 주세요.</div>' : ""}
-    <div class="dashboard-grid"><section aria-label="날짜별 학식"><div class="calendar-toolbar"><h2>${longDate(state.date)}</h2><div class="date-actions"><button class="icon-button" data-action="move-week" data-step="-7" aria-label="이전 주">‹</button><button class="button small" data-action="today">오늘</button><button class="icon-button" data-action="move-week" data-step="7" aria-label="다음 주">›</button><input id="date-picker" type="date" aria-label="식단 날짜" value="${state.date}" min="2000-01-01" max="2100-12-31" /></div></div>
+    ${allergyBanner()}<div class="dashboard-grid"><section aria-label="날짜별 학식"><div class="calendar-toolbar"><h2>${longDate(state.date)}</h2><div class="date-actions"><button class="icon-button" data-action="move-week" data-step="-7" aria-label="이전 주">‹</button><button class="button small" data-action="today">오늘</button><button class="icon-button" data-action="move-week" data-step="7" aria-label="다음 주">›</button><input id="date-picker" type="date" aria-label="식단 날짜" value="${state.date}" min="2000-01-01" max="2100-12-31" /></div></div>
     <div class="week-strip" role="group" aria-label="이번 주 날짜">${weekDays.map((day, i) => `<button class="day ${day === state.date ? "selected" : ""} ${i > 4 ? "weekend" : ""}" data-action="date" data-date="${day}" aria-pressed="${day === state.date}" aria-label="${longDate(day)} 식단"><span>${["월", "화", "수", "목", "금", "토", "일"][i]}</span><strong>${Number(day.slice(-2))}</strong><small>${day === today() ? "TODAY" : state.sync.dates.includes(day) ? "식단 있음" : ""}</small></button>`).join("")}</div>
     <div class="filters" role="group" aria-label="끼니 선택">${(["all", ...types] as const).map((type) => `<button class="filter ${state.filter === type ? "active" : ""}" aria-pressed="${state.filter === type}" data-action="filter" data-filter="${type}">${type === "all" ? "전체" : labels[type]}</button>`).join("")}<span class="count">${available}개 끼니 운영</span></div>
     ${state.mealError ? `<div class="error-panel">${escape(state.mealError)} <button class="button" data-action="refresh">다시 시도</button></div>` : state.loading ? '<div class="skeleton" aria-label="식단 불러오는 중"></div>' : `${!available && latest && latest !== state.date ? `<div class="notice">선택한 날짜에 공개된 식단이 없어요.<button class="button small" data-action="date" data-date="${latest}">최근 식단 (${latest.slice(5)})</button></div>` : ""}<div class="meal-grid ${state.filter !== "all" ? "single" : ""}">${(state.filter === "all" ? types : [state.filter]).map(mealCard).join("")}</div>`}
@@ -383,7 +413,7 @@ function renderPreferences() {
   return `${heading("크게 골라도, 자세히 골라도 좋아요", "고기·채소 같은 큰 분류와 불고기·해물파전 같은 음식 이름을 함께 등록하세요.")}${
     !state.user
       ? authGate()
-      : `<div class="preferences-layout"><div class="preference-picker"><section class="panel padded"><div class="section-title"><h2>큰 분류로 고르기</h2><span class="choice-hint">여러 개 선택 가능</span></div><p class="section-intro">고기는 육류와 조류를 모두 포함해요. 원하는 종류만 따로 골라도 좋아요.</p><div class="food-group-grid">${state.groups
+      : `${allergyForm()}<div class="preferences-layout"><div class="preference-picker"><section class="panel padded"><div class="section-title"><h2>큰 분류로 고르기</h2><span class="choice-hint">여러 개 선택 가능</span></div><p class="section-intro">고기는 육류와 조류를 모두 포함해요. 원하는 종류만 따로 골라도 좋아요.</p><div class="food-group-grid">${state.groups
           .map((group) => {
             const pref = state.preferences.find((p) => p.food.id === group.id);
             return `<div class="food-group ${pref?.preference === "liked" ? "selected" : pref?.preference === "disliked" ? "excluded" : ""}"><button class="group-select" data-action="toggle-group" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-pressed="${pref?.preference === "liked"}" aria-label="${escape(group.name)} 선호"><span class="group-heading"><strong>${escape(group.name)}</strong>${pref?.preference === "disliked" ? excludedBadge : `<span class="group-check" aria-hidden="true">${pref?.preference === "liked" ? "✓" : "+"}</span>`}</span><span class="group-description">${escape(group.description)}</span></button><div class="group-bottom"><small>${pref?.preference === "disliked" ? "추천에서 제외 중" : escape(group.examples)}</small><button class="group-exclude" data-action="dislike" data-id="${escape(group.id)}" data-name="${escape(group.name)}" aria-label="${escape(group.name)} ${pref?.preference === "disliked" ? "제외 사유 수정" : "제외"}">${pref?.preference === "disliked" ? "사유 수정" : "제외"}</button></div></div>`;
@@ -424,19 +454,22 @@ function render() {
 async function loadPersonal() {
   if (!state.user) return;
   const userId = state.user.id;
-  const [prefs, settings, allergens, groups] = await Promise.all([
+  const [prefs, settings, allergens, groups, allergies] = await Promise.all([
     api<Preference[]>("/preferences"),
     api<Settings>("/notifications"),
     api<{ id: string; name: string }[]>("/allergens"),
     api<FoodGroup[]>("/food-groups"),
+    api<{ allergenIds: string[] }>("/allergies"),
   ]);
   if (state.user?.id !== userId) return;
   state.preferences = prefs;
   state.settings = settings;
   state.allergens = allergens;
+  state.allergyIds = allergies.allergenIds;
   state.groups = groups;
 }
 async function loadDay() {
+  state.allergyAdvice = null;
   const request = ++dayRequest,
     date = state.date,
     userId = state.user?.id;
@@ -453,7 +486,11 @@ async function loadDay() {
           status: string;
           recommendations: Recommendation[];
           excludedMenus: { meal: MealType; menu: string }[];
+          allergyAdvice: AllergyAdvice;
         }>(`/recommendations?date=${date}`)
+      : Promise.resolve(null),
+    state.user
+      ? api<AllergyAdvice>(`/allergy-advice?date=${date}`)
       : Promise.resolve(null),
   ]);
   if (
@@ -474,6 +511,10 @@ async function loadDay() {
     state.recStatus = result[1].value.status;
   } else if (result[1].status === "rejected")
     state.recError = errorMessage(result[1].reason);
+  if (result[2].status === "fulfilled" && result[2].value) {
+    state.allergyAdvice = result[2].value;
+    state.allergyIds = result[2].value.selected.map((a) => a.id);
+  }
   render();
 }
 async function searchFoods(
@@ -599,7 +640,7 @@ function dislikeDialog(id: string, name: string) {
   );
   modal(
     "추천에서 제외하기",
-    `<p class="dialog-copy"><strong>${escape(name)}</strong>을(를) 추천에서 제외할게요. 이유를 선택해 주세요.</p><form id="dislike-form" data-id="${escape(id)}"><label for="dislike-reason">이유</label><select id="dislike-reason" name="reason"><option value="taste_texture" ${old?.reason === "taste_texture" ? "selected" : ""}>맛 · 식감이 취향에 맞지 않아요</option><option value="other" ${old?.reason === "other" ? "selected" : ""}>기타</option>${state.allergens.length ? `<option value="allergy" ${old?.reason === "allergy" ? "selected" : ""}>알레르기</option>` : ""}</select><div id="allergen-fields" class="${old?.reason === "allergy" ? "" : "hidden"}"><label>성분 선택</label>${state.allergens.map((a) => `<label class="checkbox-label"><input type="checkbox" name="allergen" value="${escape(a.id)}" ${old?.allergenIds.includes(a.id) ? "checked" : ""} />${escape(a.name)}</label>`).join("")}<p class="auth-note">성분 정보 저장용입니다. 음식명만으로 알레르기 안전 여부를 판단하지 않습니다.</p></div><label for="dislike-note">메모 (선택)</label><textarea id="dislike-note" name="note" rows="3" maxlength="300" placeholder="다음에도 기억할 내용을 적어주세요">${escape(old?.note || "")}</textarea><p id="form-error" class="error-inline" role="alert"></p><div class="actions"><button type="button" class="button" data-action="close-dialog">취소</button><button class="button primary" type="submit">제외하기</button></div></form>`,
+    `<p class="dialog-copy"><strong>${escape(name)}</strong>을(를) 추천에서 제외할게요. 이유를 선택해 주세요.</p><form id="dislike-form" data-id="${escape(id)}"><label for="dislike-reason">이유</label><select id="dislike-reason" name="reason"><option value="taste_texture" ${old?.reason === "taste_texture" ? "selected" : ""}>맛 · 식감이 취향에 맞지 않아요</option><option value="other" ${old?.reason === "other" ? "selected" : ""}>기타</option>${state.allergens.length ? `<option value="allergy" ${old?.reason === "allergy" ? "selected" : ""}>알레르기</option>` : ""}</select><div id="allergen-fields" class="${old?.reason === "allergy" ? "" : "hidden"}"><label>성분 선택</label>${state.allergens.map((a) => `<label class="checkbox-label"><input type="checkbox" name="allergen" value="${escape(a.id)}" ${old?.allergenIds.includes(a.id) ? "checked" : ""} />${escape(a.name)}</label>`).join("")}<p class="auth-note">선택한 성분은 내 알레르기 주의 목록에도 추가돼요. 관련 식품이 포함될 수 있으니 식사 전 식당에 확인해 주세요. 음식 제외를 삭제해도 주의 목록은 유지되며, 내 음식 취향에서 따로 변경할 수 있어요.</p></div><label for="dislike-note">메모 (선택)</label><textarea id="dislike-note" name="note" rows="3" maxlength="300" placeholder="다음에도 기억할 내용을 적어주세요">${escape(old?.note || "")}</textarea><p id="form-error" class="error-inline" role="alert"></p><div class="actions"><button type="button" class="button" data-action="close-dialog">취소</button><button class="button primary" type="submit">제외하기</button></div></form>`,
   );
 }
 let replaceId = "";
@@ -780,13 +821,19 @@ async function handleAction(button: HTMLButtonElement) {
   }
 }
 async function previewNotification() {
-  const result = await api<{ recommendations: Recommendation[] }>(
-    `/recommendations?date=${state.date}`,
-  );
+  const result = await api<{
+    recommendations: Recommendation[];
+    allergyAdvice: AllergyAdvice;
+  }>(`/recommendations?date=${state.date}`);
   const rec = result.recommendations[0];
-  const message = rec
+  const baseMessage = rec
     ? `${longDate(state.date)} ${labels[rec.meal]}, 추천 메뉴는 ${rec.menu}입니다.`
     : "선택한 날짜에 추천이 없어요. 취향을 등록하고 식단 날짜를 확인해 주세요.";
+  const message =
+    baseMessage +
+    (result.allergyAdvice?.selected.length
+      ? " 알레르기 유발 식품이 포함될 수 있으니 식사 전 식당에 확인해 주세요."
+      : "");
   const host = document.getElementById("notification-preview");
   if (host)
     host.innerHTML = `<div class="tips-panel panel"><strong>${rec ? "학식 추천 알림 미리보기" : "추천 알림 대기 중"}</strong><p>${escape(message)}</p><button class="button small" data-action="date" data-date="${state.date}">해당 날짜 식단 보기</button></div>`;
@@ -836,12 +883,13 @@ async function checkNotification() {
   }
   notifying = true;
   try {
-    const result = await api<{ recommendations: Recommendation[] }>(
-      `/recommendations?date=${date}`,
-    );
+    const result = await api<{
+      recommendations: Recommendation[];
+      allergyAdvice: AllergyAdvice;
+    }>(`/recommendations?date=${date}`);
     if (!result.recommendations.length || state.user?.id !== userId) return;
     const rec = result.recommendations[0],
-      message = `${labels[rec.meal]}에 ${rec.menu}이(가) 있어요. 내 취향 추천을 확인하세요.`;
+      message = `${labels[rec.meal]}에 ${rec.menu}이(가) 있어요. 내 취향 추천을 확인하세요.${result.allergyAdvice?.selected.length ? " 알레르기 유발 식품 포함 가능성은 식당에 확인해 주세요." : ""}`;
     toast(message);
     if ("Notification" in window && Notification.permission === "granted")
       showDesktop(message, date, key);
@@ -891,7 +939,8 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("submit", (event) => {
   const form = event.target as HTMLFormElement;
-  if (!["dislike-form", "notification-form"].includes(form.id)) return;
+  if (!["dislike-form", "notification-form", "allergy-form"].includes(form.id))
+    return;
   event.preventDefault();
   const submit = form.querySelector<HTMLButtonElement>(
     'button[type="submit"]',
@@ -901,7 +950,15 @@ document.addEventListener("submit", (event) => {
   void (async () => {
     try {
       const data = new FormData(form);
-      if (form.id === "dislike-form") {
+      if (form.id === "allergy-form") {
+        await api("/allergies", "PUT", {
+          allergenIds: data.getAll("allergen").map(String),
+        });
+        await refreshAfterPreference();
+        toast(
+          "알레르기 주의 항목을 저장했어요. 식사 전 식당에 꼭 확인해 주세요.",
+        );
+      } else if (form.id === "dislike-form") {
         const reason = String(data.get("reason")),
           allergenIds = data.getAll("allergen").map(String);
         if (reason === "allergy" && !allergenIds.length)

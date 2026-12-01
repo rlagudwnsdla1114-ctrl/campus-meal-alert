@@ -22,6 +22,7 @@ import type { SavePreferenceInput } from "../meal-data/design/contracts.ts";
 import type { SimilarityProvider } from "../ai-recommendation/src/ai/provider.ts";
 import { getRecommendations } from "./recommendations.ts";
 import { randomUUID } from "node:crypto";
+import { allergyAdvice, saveAllergyProfile } from "./allergies.ts";
 import { requestAuthorization, sessionCookie, serveWeb } from "./web.ts";
 import {
   listFoodGroups,
@@ -340,7 +341,25 @@ export function createApp(options: {
         result(res, getAllergyProfile(db, ctx));
         return;
       }
+      if (route === "GET /allergy-advice") {
+        const meals = getDailyMeals(db, {
+          cafeteriaId,
+          date: url.searchParams.get("date") ?? "",
+        });
+        result(
+          res,
+          meals.ok
+            ? { ok: true, data: allergyAdvice(db, user.id, meals.data.meals) }
+            : meals,
+        );
+        return;
+      }
+      if (route === "PUT /allergies") {
+        result(res, saveAllergyProfile(db, ctx, (await body(req)).allergenIds));
+        return;
+      }
       if (route === "GET /recommendations") {
+        // Recommendations and caution labels have separate availability rules.
         result(
           res,
           await getRecommendations(

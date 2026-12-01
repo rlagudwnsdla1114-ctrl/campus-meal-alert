@@ -1518,6 +1518,63 @@ dialog .divider:after {
   }
 }
 
+.allergy-panel {
+  margin-bottom: 24px;
+}
+.allergy-notice {
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  border: 1px solid #d8a35a;
+  border-left: 4px solid #b56a13;
+  border-radius: 10px;
+  background: #fff7e8;
+  color: #70430e;
+}
+.allergy-notice p {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+.allergy-notice a {
+  color: #70430e;
+  text-decoration: underline;
+}
+.allergy-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 16px;
+  border: 0;
+  padding: 0;
+  margin: 16px 0;
+}
+.allergy-options legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.allergy-options .checkbox-label {
+  margin: 0;
+}
+.allergy-saved {
+  margin-left: 15px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.allergy-menu-warning {
+  display: block;
+  margin-top: 6px;
+  color: #70430e;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.menu-list li.allergy-caution {
+  background: #fff7e8;
+  border-left: 3px solid #b56a13;
+}
+.recommendation-card .allergy-menu-warning {
+  padding: 9px;
+  border: 1px solid #d8a35a;
+  border-radius: 7px;
+  background: #fff7e8;
+}
 .information-page {
   max-width: 840px;
   margin: 36px auto;

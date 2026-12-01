@@ -79,6 +79,37 @@ test("같은 Google 계정의 다른 PC와 재로그인·서버 재시작에서 
     const ca = a.cookie!.split(";")[0];
     const cb = b.cookie!.split(";")[0];
     const co = other.cookie!.split(";")[0];
+    assert.equal(
+      (
+        await call("/allergies", "PUT", undefined, {
+          allergenIds: ["allergen:milk"],
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await call("/allergies", "PUT", ca, {
+          allergenIds: ["allergen:milk", "allergen:egg"],
+          userId: other.body.data.user.id,
+        })
+      ).status,
+      200,
+    );
+    const allergyProfile = (await call("/allergies", "GET", ca)).body.data;
+    assert.deepEqual(
+      (await call("/allergies", "GET", cb)).body.data,
+      allergyProfile,
+    );
+    assert.deepEqual(
+      (await call("/allergies", "GET", co)).body.data.allergenIds,
+      [],
+    );
+    assert.equal(
+      (await call("/allergies", "PUT", ca, { allergenIds: ["missing"] }))
+        .status,
+      400,
+    );
     const liked = await call("/foods", "POST", ca, { name: "해물파전" });
     const excluded = await call("/foods", "POST", ca, { name: "채소" });
     assert.equal(
@@ -126,6 +157,19 @@ test("같은 Google 계정의 다른 PC와 재로그인·서버 재시작에서 
       idToken: "new-login-token",
     });
     const restoredCookie = again.cookie!.split(";")[0];
+    assert.deepEqual(
+      (await call("/allergies", "GET", restoredCookie)).body.data,
+      allergyProfile,
+    );
+    assert.equal(
+      (await call("/allergies", "PUT", restoredCookie, { allergenIds: [] }))
+        .status,
+      200,
+    );
+    assert.deepEqual(
+      (await call("/allergies", "GET", cb)).body.data.allergenIds,
+      [],
+    );
     assert.equal(again.body.data.user.id, a.body.data.user.id);
     assert.deepEqual(
       (await call("/preferences", "GET", restoredCookie)).body.data,

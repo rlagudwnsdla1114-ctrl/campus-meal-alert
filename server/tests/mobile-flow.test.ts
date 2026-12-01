@@ -150,7 +150,11 @@ test("모바일 API 실제 HTTP 왕복: 취향 변경·비선호·삭제, 알림
       }),
       isError("INVALID_INPUT"),
     );
-    assert.deepEqual(await api("/allergens", a.token), []);
+    assert.ok(
+      ((await api("/allergens", a.token)) as { id: string }[]).some(
+        (a: { id: string }) => a.id === "allergen:milk",
+      ),
+    );
     await assert.rejects(
       api("/preferences", a.token, {
         method: "PUT",
