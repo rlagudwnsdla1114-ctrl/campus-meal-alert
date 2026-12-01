@@ -1,58 +1,49 @@
-# 선호 음식 및 식단 데이터 관리 - 강영웅
+# 영웅 데이터·기본 추천 모듈
 
-TypeScript 데이터 모듈. 기존 AI 모듈의 `MealType`, `RecommendInput`을 재사용합니다.
+2026-12-01 문서 정리. 최종 제품은 **PC 웹 버전**입니다. 이 디렉터리의 함수는 Node 서버에서 실행하며, PC 브라우저는 형준의 HTTP API를 통해 결과를 받습니다. 전체 실행은 main/hyeongjun 브랜치 루트 README를 참고하세요.
 
-## 실행
-Node.js 22.18 이상. 기존 프로젝트 루트에 `meal-data` 폴더를 배치하세요.
-```bash
-cd meal-data
-npm test
-npm run demo
-```
-추가 패키지 설치는 필요 없습니다. demo는 독립된 임시 폴더를 사용하고 종료 시 삭제합니다.
+## 현재 담당
 
-## 담당 항목과 코드
-| 담당 | 구현 |
+- 회원별 선호·비선호 음식 등록·조회·수정·삭제와 저장
+- 날짜별 조식·중식·석식 및 휴무·미확인·미등록 상태 관리
+- 식단 수동 등록·수정·삭제, 변경 이력 보존
+- 음식 검토 상태 및 추천 입력 검증
+- **선호 음식과 학식 메뉴 비교, 추천 기준 조정, 비선호 음식 추천 제외**
+- 기본 추천과 AI 후보의 검증·중복 제거·정렬
+
+AI 유사도 판단·응답 파싱은 서원 담당이고, PC 화면·Google 로그인·학교 자동 수집·HTTP API·알림·전체 통합은 형준 담당입니다.
+
+## 실제 통합에 사용하는 코드
+
+| 경로 | 기능 |
 |---|---|
-| 선호 음식 등록·수정·삭제 | addFood, updateFood, removeFood |
-| 선호·비선호 저장·조회 | getPreferences, StorageAdapter, FileStorage |
-| 날짜별 세 끼 식단 및 프로젝트 식단 | setMeal, getMeals, removeMeal, seedDemoMeals, importMeals, listMeals |
-| 데이터 저장 구조 | State, Meals, JSON 저장, 버전 1 백업 |
-| 중복 예외와 기능 테스트 | name, key, foods, date, validate / tests 두 파일 |
+| db/schema.sql, db/002_allergies.sql | SQLite 스키마·마이그레이션 |
+| db/preferences.ts | listPreferences, savePreference, updateLikedFood, removePreference, getAllergyProfile |
+| db/meals.ts | getDailyMeals, 날짜별 상태·식단 |
+| db/meals-write.ts | saveManualMeal, deleteManualMeal, 변경 이력 |
+| db/recommendation-input.ts | getRecommendationInput, 회원 취향과 식단 입력 구성 |
+| recommendation/core.ts | prepareComparison, finalizeRecommendations, 기본 정책 |
+| design/contracts.ts | 함수 입출력 자료형 |
 
-## 저장과 AI 연결 예시
-```ts
-import { MealDataStore } from './meal-data/index.ts';
-import { FileStorage } from './meal-data/file-storage.ts';
-const store = new MealDataStore(new FileStorage('./local-data'));
-await store.addFood('liked', '계란말이');
-await store.seedDemoMeals('2026-11-04');
-const input = await store.getRecommendInput('2026-11-04');
-// AI 담당 모듈에 input 전달: date, meals, liked, disliked
-```
+원격 yeongung의 확인 커밋은 `556453e`입니다. 작업 시작 시 이 브랜치의 meal-data 전체가 이전 통합본 94cbc60과 동일했습니다. 이번 문서 정리에서 영웅 작성 코드는 변경하지 않았습니다.
 
-FileStorage는 Node.js용이며 임시 파일에 쓰고 rename으로 교체합니다. 같은 디렉터리를 지정하면 다른 프로세스 실행에서도 읽을 수 있습니다. 다중 프로세스 동시 쓰기 잠금은 제공하지 않습니다. 동일 키는 한 MealDataStore 인스턴스에서 수정하세요.
-MemoryStorage는 메모리만 사용하므로 종료하면 사라집니다.
+## 연결 계약
 
-## 추가 구현
-- importMeals: 여러 날짜의 식단을 검증한 뒤 한 번에 저장. 오류 시 전체 취소. 기존 날짜는 기본적으로 거부하며 overwrite=true로 교체 가능.
-- listMeals: 시작·종료일을 포함하는 기간에서 등록된 날짜만 오름차순 조회.
-- exportBackup / restoreBackup: version=1 JSON 전체 백업·교체 복원. 복원 시 기존 데이터가 교체되므로 앱 연결 시 안내 필요.
-- seedDemoMeals: 실제 학교 자료가 아닌 수업용 식단. 해당 날짜가 있으면 보존.
+- 기본 반환은 `{ ok: true, data }` 또는 `{ ok: false, error }`입니다.
+- 서버가 확인한 회원 ID를 ctx.userId에 전달합니다.
+- 음식 저장은 문자열 이름이 아닌 실제 foodId를 사용합니다.
+- getDailyMeals는 표시용, getRecommendationInput은 추천 입력용입니다.
+- 미등록·미확인 끼니 또는 미검토 음식은 REVIEW_REQUIRED로 추천을 막을 수 있습니다.
+- prepareComparison으로 기본 추천과 AI 입력을 분리한 뒤, 서원의 AI 응답을 finalizeRecommendations로 검증합니다.
+- 기본 유사도 하한 0.7, 끼니 후 점수 정렬, 비선호는 이름 완전 일치 또는 포함 관계 제외입니다.
+- 관리자 식단 쓰기 함수는 일반 회원 API에 노출하지 않습니다.
 
-## 검증
-테스트 10개 통과. 음식 CRUD, 중복·빈 입력·취향 이동, 날짜·끼니 검증, 동시 등록, 오류 전파, 시연 데이터 보존, 별도 Node 프로세스 재조회, 기간 조회, 일괄 등록 취소, 백업 검증·복원 확인.
+## 알레르기·이전 코드
 
-## 확장 순서 (미구현)
-1. 모바일: StorageAdapter에 기기 영구 저장소를 연결하고 기존 메서드를 화면 이벤트에서 호출.
-2. 학교 식단 수집: 외부 데이터를 날짜와 세 끼 형식으로 변환한 뒤 importMeals로 검증·저장. 출처와 갱신 시각 추가.
-3. 음식 ID·별칭: 이름 대신 ID로 참조하고 표기 변형을 별칭으로 관리. 기존 JSON 버전 마이그레이션 필요.
-4. 사용자별 저장 및 서버 동기화: 로그인 식별자 기준 분리, 서버 검증·접근 권한·충돌 해결 추가.
-5. 성능: 소규모 JSON 전체 저장에서 날짜별/사용자별 레코드와 트랜잭션을 지원하는 DB로 전환.
+알레르기 사유와 성분 ID의 저장·조회는 구현돼 있습니다. 메뉴별 성분 사전·출처 및 성분 기반 안전 판정은 갖춰져 있지 않으며 알레르기 안전 추천으로 설명하지 않습니다.
 
-현재 모바일 UI, 기기 영구 저장, 학교 식단 자동 수집, AI 실제 호출, 알림은 통합 전입니다. 이 파일들은 로컬 구현본이며 GitHub 업로드는 연결 계정 쓰기 권한 부족으로 완료되지 않았습니다.
+초기 index.ts/FileStorage/MemoryStorage와 prototype은 이전 단계의 파일 기반 모듈·화면 참고 자료입니다. 최종 통합 저장소는 SQLite이며 prototype의 localStorage는 사용하지 않습니다. 초기 문서 원문은 최종 main의 docs/archive/MEAL_DATA_README-2026-11-21.md에 보존했습니다.
 
-## DB·인터페이스 설계 초안 (v0.1)
-`design/DESIGN.md`부터 읽으세요. 공통 계약은 `design/contracts.ts`, 음식 셀 정리와 검토 검증은 `design/import-review.ts`, SQLite 구조는 `db/schema.sql`입니다.
-추가 검증: 프로젝트 루트에서 `python meal-data/db/test_schema.py`.
-기존 파일 저장 기능은 유지하며 DB 접근 계층·인증·전체 PDF 추출은 다음 구현 단계입니다.
+## 검사
+
+프로젝트 루트에서 `npm --prefix meal-data test`를 실행합니다. 현재 데이터 모듈 테스트는 40개입니다. 서버/PC/AI 전체 검증은 최종 main의 docs/INTEGRATION_STATUS.md를 참고하세요.
